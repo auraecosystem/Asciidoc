@@ -14,7 +14,7 @@ Contextual backslash escaping puts the onus on the writer to track where the mar
 Expecting the writer to take on this responsibility makes backslash escaping feel unreliable.
 Writers often avoid using this escaping mechanism and resort to more brute-force methods such as inline passthroughs.
 
-After exploring various backslash escaping strategies, the reserved backslasg escaping mechanism was selected as the best compromise for escaping markup in the AsciiDoc language.
+After exploring various backslash escaping strategies, the reserved backslash escaping mechanism was selected as the best compromise for escaping markup in the AsciiDoc language.
 With reserved backslash escaping, a backslash used in front of any reserved markup character is always consumed regardless of whether it's in a markup sequence or not.
 If a backslash is used in front of any non-reserved character, the backslash is left as is (`\n is a line feed; \* is an asterisk` becomes `\n is a line feed; * is an asterisk`).
 A literal backlash in front of a reserved markup character has to itself be escaped (`pass:[\\*word*]` becomes `\<strong>word</strong>`); otherwise, a standalone backslash can be written as `\\` or `\`.
