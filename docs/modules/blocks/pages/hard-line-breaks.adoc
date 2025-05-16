@@ -114,3 +114,105 @@ To preserve line breaks in all paragraphs throughout your entire document, set t
 ----
 include::example$paragraph.adoc[tag=hb-attr]
 ----
+
+[#sequential-empty-lines]
+== Sequential empty lines
+
+To insert several empty lines in a row, repeat the hard line break syntax on consecutive lines.
+You might assume you can write these lines using only a space followed by a plus sign.
+
+[source]
+----
+ +
+ +
+----
+
+However, when these lines start the paragraph, the plus signs are carried over to the output.
+A line that begins with a space starts a xref:verbatim:literal-blocks.adoc[literal paragraph], and that rule takes precedence over the hard line break syntax.
+Since the hard line break syntax isn't interpreted in a literal paragraph, the plus signs remain.
+
+The solution is to begin each line with an attribute reference that acts as a filler.
+The best choice is the `\{empty}` attribute reference since it doesn't add anything to the output.
+
+[source]
+----
+{empty} +
+{empty} +
+line three
+----
+
+When converted to HTML, each line becomes a line break and nothing else.
+
+[source,html]
+----
+<p><br>
+<br>
+line three</p>
+----
+
+You can use one of the other xref:attributes:character-replacement-ref.adoc[character replacement attributes] as the filler instead, though each one leaves a character in the output.
+
+[cols="1m,2,4"]
+|===
+|Attribute reference |Character inserted |Result
+
+|\{empty}
+|None
+|The line only contains the line break.
+
+|\{zwsp}
+|Zero-width space (`\&#8203;`)
+|The character is present in the output, but it's neither visible nor selectable in the browser.
+
+|\{sp}
+|Space
+|The line contains a space, which is selectable.
+
+|\{nbsp}
+|No-break space (`\&#160;`)
+|The line contains a no-break space, which is selectable.
+|===
+
+=== Define an alias for an empty line
+
+If you want the source to be more expressive, you can define a document attribute that serves as an alias for an empty line.
+The value must be enclosed in the xref:pass:pass-macro.adoc[inline pass macro] so the leading space is preserved.
+
+[source]
+----
+:bl: pass:[ +]
+
+line one +
+{bl}
+{bl}
+line four
+----
+
+The result is the same as when using `\{empty}` followed by a space and a plus sign.
+Since the line starts with an attribute reference, the alias can also be used at the start of a paragraph.
+
+=== Empty lines in a verse
+
+Line breaks are already preserved in a xref:verses.adoc[verse], so the hard line break syntax isn't needed.
+However, the empty lines at the boundaries of a verse are removed.
+That's also true when you use `\{empty}` on a line by itself, since it leaves an empty line behind.
+To keep an empty line at the start or end of a verse, or to make a verse that only contains empty lines, put the `\{zwsp}` attribute reference on a line by itself.
+
+[source]
+----
+[verse]
+{zwsp}
+The fog comes
+on little cat feet.
+{zwsp}
+----
+
+The zero-width space prevents the line from being removed.
+
+[source,html]
+----
+<pre class="content">&#8203;
+The fog comes
+on little cat feet.
+&#8203;</pre>
+----
