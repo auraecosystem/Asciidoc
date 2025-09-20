@@ -27,7 +27,7 @@ The first space-separated name in the value of the `author` attribute is automat
 
 lastname::
 The `lastname` attribute represents the last, surname, or family name of the author.
-If `author` contains two or three space-separated name, the last of those names is assigned to the `lastname` attribute.
+If `author` contains two or three space-separated names, the last of those names is assigned to the `lastname` attribute.
 
 middlename::
 The `lastname` attribute represents the middle name or initial of the author.
