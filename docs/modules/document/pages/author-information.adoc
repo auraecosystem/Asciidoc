@@ -30,7 +30,7 @@ The `lastname` attribute represents the last, surname, or family name of the aut
 If `author` contains two or three space-separated names, the last of those names is assigned to the `lastname` attribute.
 
 middlename::
-The `lastname` attribute represents the middle name or initial of the author.
+The `middlename` attribute represents the middle name or initial of the author.
 If `author` contains three space-separated names, the second name is assigned to the `middlename` attribute.
 
 authorinitials::
