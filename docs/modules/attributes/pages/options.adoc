@@ -1,7 +1,10 @@
 = Options Attribute
 
-The `options` attribute (often abbreviated as `opts`) is a versatile xref:positional-and-named-attributes.adoc#named[named attribute] that can be assigned one or more values.
-It can be defined globally as document attribute as well as a block attribute on an individual block.
+The `options` attribute (typically abbreviated as `opts`) is a versatile xref:positional-and-named-attributes.adoc#named[named attribute] that can be assigned one or more comma-separated values.
+It can be defined only as an element (block or inline) or include directive attribute.
+
+NOTE: Options that apply to the document or the processor are defined using a document attribute ending with `-option`.
+You can find those listed at xref:document-attributes-ref.adoc[].
 
 There is no strict schema for options.
 Any options which are not recognized are ignored.
