@@ -5,18 +5,43 @@
 An *open block* is a versatile, anonymous container that can hold any other block element.
 It can act as a wrapper to group blocks, apply attributes or roles to multiple blocks, or serve as a fallback when no specific block type is assigned.
 
-Open blocks are always expressed in a **delimited** structural form, using `--` delimiter lines.
+Open blocks are always expressed in a **delimited** structural form, using four or more tilde (`~`) characters as delimiter lines.
 
 === Syntax examples
 
 .A basic open block
 [,asciidoc]
 ----
---
+~~~~
 An open block.
 It can contain multiple paragraphs or other block elements.
+~~~~
+----
+
+.Nested open blocks using varying-length delimiters
+[,asciidoc]
+----
+~~~~~~
+Outer open block.
+
+~~~~
+Inner open block.
+~~~~
+~~~~~~
+----
+
+.Legacy delimiter form (deprecated)
+[WARNING]
+====
+The legacy delimiter form using exactly two hyphens (`--`) is deprecated but continues to be supported for backward compatibility:
+
+[,asciidoc]
+----
+--
+Legacy open block.
 --
 ----
+====
 
 == Form, content model, and context
 
@@ -72,10 +97,10 @@ Here's an example of an ASG node for a basic open block:
   "type": "block",
   "location": [
     { "line": 1, "col": 1 },
-    { "line": 3, "col": 2 }
+    { "line": 3, "col": 4 }
   ],
   "form": "delimited",
-  "delimiter": "--",
+  "delimiter": "~~~~",
   "blocks": [
     {
       "name": "paragraph",
