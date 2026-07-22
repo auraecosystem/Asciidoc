@@ -585,9 +585,11 @@ Delimited blocks include: example, listing, literal, source, stem, quote, verse,
 
 == Sections
 
+See https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/blob/main/spec/modules/ROOT/pages/section.adoc[Section].
+
 * A *section block*, referred to as a *section*, is a compound block element denoted by an atx-style heading marker (``=+ ``) and no discrete style.
 * The section includes all content that follows the section heading line until the next sibling or parent section heading or the document boundary.
-* A section heading line must be proceeded by an empty line optionally followed by block metadata.
+* A section heading line, along with any preceding block metadata attached to it, must be preceded by an empty line or the start of the document.
 * The section heading marker designates the hierarchical level of the section (level 0 (`=`) - level n).
 ** Section levels cannot be skipped because in some output formats levels are determined by hierarchy.
 ** *FI* Should we allow section levels to be infinite?
