@@ -12,7 +12,19 @@ Each key is displayed as entered in the document.
 Multiple keys are separated by a plus (e.g., `Ctrl+T`) or a comma (e.g., `Ctrl,T`).
 The plus is preferred.
 
-It's customary to represent alpha keys in uppercase, though this is not enforced.
+Several editors, IDEs, shells and other tools also feature a form of keyboard shortcut in which a _sequence_ of keypresses is performed in succession.
+For those cases, use space-separated `+kbd:[]+` macros for each key in the sequence.
+For example, the key sequence `Ctrl+R t` is expressed as `+kbd:[Ctrl+R] kbd:[t]+`, and the key sequence `Ctrl+X Ctrl+E` as `+kbd:[Ctrl+X] kbd:[Ctrl+E]+`.
+
+[TIP]
+====
+In this context, _sequences_ are also known as an _arpeggios_ (individual chord notes played one after another instead of all at once).
+Emacs and its community also refer to them as “chords”, or “chord-like” keybindings.
+Even though “chord” is not the most precise terminology for this concept, it has stuck with the Emacs community.
+VS Code follows Emacs in this regard and also use the term “chord”.
+====
+
+It's customary to represent alpha keys in uppercase, though this is not enforced, as there are cases in which the single keys are meant to be lowercase, as their uppercase counterpart would perform a different action or simply do nothing.
 
 If the last key is a backslash (`\`), it must be followed by a space.
 Without this space, the processor will not recognize the macro.
