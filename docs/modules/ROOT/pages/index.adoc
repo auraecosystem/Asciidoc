@@ -1,5 +1,5 @@
 = AsciiDoc Language Documentation
-:navtitle: Introduction
+:navtitle: About
 ifdef::loader-assembler[:assembly-navtitle: {navtitle}]
 :url-asciidoc-lang: https://projects.eclipse.org/projects/technology.asciidoc
 
