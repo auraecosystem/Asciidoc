@@ -122,6 +122,18 @@ Verbatim text is subject to a minimal set of substitutions to allow it to be dis
 It's also possible to disable all substitutions in order to pass the text through to the output unmodified (i.e., raw).
 The parsing of text ends up being a mix of inline elements and other forms of transformations.
 
+== File names and extensions
+
+While all file names are technically supported, we strongly recommend that file names be lowercase, not contain spaces, and be encoded in UTF-8.
+An AsciiDoc processor will recognize URLs, relative and absolute system paths, UNC (network) paths on Windows, and URI classloader paths when running inside of a Java environment.
+A path is almost always "`posixified`" when processed, which means any backslashes are translated to forward slashes.
+
+An AsciiDoc processor assumes that files have a lowercase file extension.
+If the file extension is uppercase, it won't be recognized.
+Although the file extension isn't used extensively, there are times when it matters.
+The file extension can impact whether an include file is handled as AsciiDoc or plain text.
+The file extension can also impact whether an SVG image reference can be inlined.
+
 == Encodings and AsciiDoc files
 
 An AsciiDoc file is a text file that has the _.adoc_ file extension (e.g., [.path]_document.adoc_).
