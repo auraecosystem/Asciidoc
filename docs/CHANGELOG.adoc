@@ -9,6 +9,9 @@ https://github.com/asciidoctor/asciidoc-docs/commits/main[commit history].
 Added::
 * Add a section about file names and extensions
 
+Changed::
+* Clarify that using options on an SVG image requires the target to have the .svg file extension.
+
 == Published Q3 2026
 
 Fixed::

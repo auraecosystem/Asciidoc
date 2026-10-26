@@ -31,6 +31,9 @@ When the image target is an SVG, the `options` attribute (often abbreviated as `
 * `interactive`
 * `inline`
 
+These options require that the file extension of the target image be `.svg` (all lowercase).
+A query string or URL fragment is tolerated (i.e., `.svg#view-name`).
+
 The following table demonstrates the impact these options have.
 
 .Demonstration of option values for SVG images
