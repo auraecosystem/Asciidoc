@@ -334,8 +334,9 @@ To force the use of UTC, set the `TZ=UTC` environment variable when invoking Asc
 |compat-mode
 |_empty_
 |{n}
-|{n}
+|{y}
 |Controls when the legacy parsing mode is used to parse the document.
+Implicitly set when doctitle uses setext style.
 
 |experimental
 |_empty_

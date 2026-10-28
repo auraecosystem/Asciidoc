@@ -11,6 +11,7 @@ Added::
 
 Changed::
 * Clarify that using options on an SVG image requires the target to have the .svg file extension.
+* Clarify that `compat-mode` is a header only attribute.
 
 == Published Q3 2026
 
