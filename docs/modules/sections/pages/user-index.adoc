@@ -25,6 +25,9 @@ You learn how to mark an index term in the next section.
 
 == Index terms
 
+Every index term must have at least a primary term.
+The index term may be defined as visible (flow) or hidden (concealed).
+
 Every index term, as well as every occurrence of that index term, must be explicitly marked in the AsciiDoc document.
 It's not enough just to mark the first occurrence of an index term if you want every occurrence to appear in the index.
 Instead, each occurrence you want to be cited in the index must be marked explicitly.
