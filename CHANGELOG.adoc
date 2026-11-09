@@ -4,6 +4,12 @@
 This document provides a summary of notable changes to the AsciiDoc Language project by milestone or release.
 For a detailed view of what's changed, refer to the {url-repo}/-/commits/main[commit history] for this repository.
 
+== Unreleased
+
+=== Added
+
+* SDR-10: Define the Preprocessor as a Stream-Clocked Line Transducer (#26)
+
 == 0.3.0 (milestone build)
 
 === Added
