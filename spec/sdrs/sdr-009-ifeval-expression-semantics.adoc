@@ -325,7 +325,61 @@ The attribute `missing` is not set.
 
 These examples are intended to be added to the TCK.
 
+== Alignment with the specification goals
+
+Independent of any implementation::
+A key goal of the project is a specification that includes grammar rules and required behavior independent of any implementation.
+The current definition of `ifeval` defers to the rules of Ruby operators, which is the opposite.
+This decision replaces it with rules that can be implemented the same way in any language, and verified by the TCK.
+
+Parsable grammar::
+The specification aims to describe a parsable grammar for the AsciiDoc syntax, using PEG (SDR-4).
+The expression is described by a small PEG grammar, and the grammar is quote-aware, so the boundaries of each operand don't depend on how the expression happens to be split.
+
+Writer-friendliness::
+The language should be specified with an eye towards readability and writer-friendliness.
+Writers don't have to quote values, a value means what it looks like, and a surprising expression never stops the conversion of the document.
+
+Compatibility with existing documents::
+The first version of the specification aims to match the language as described by Asciidoctor 2.0.x as best as possible, to minimize the impact on active AsciiDoc documents.
+The idioms found in real-world documents keep their result (see <<backwards-compatibility>>).
+
+[#backwards-compatibility]
 == Backwards compatibility
+
+=== Compared to the language documentation
+
+The user documentation contributed as the initial material for the specification describes `ifeval` as follows.
+This decision deviates from it on these points:
+
+Values without quotes::
+The documentation states that an unquoted value that isn't empty, a boolean, or whitespace is coerced to a floating-point number if it contains a period, and to an integer otherwise.
+With this decision, an unquoted value is a number only if it matches the number syntax.
+Any other value is a string, kept as is.
+The documentation's rule turns every word into `0`, which makes `{level} == low` true whatever the value of `level`.
+
+Empty and whitespace-only values::
+The documentation states that an empty unquoted value becomes nil, and that a value of only whitespace becomes a single space.
+With this decision, both become the empty string, since surrounding whitespace is removed from an unquoted value.
+
+Booleans::
+The documentation describes `true` and `false` as a boolean type.
+With this decision, they're strings.
+The result of `==` and `!=` is unchanged.
+
+Mixed value types::
+The documentation states that both sides should be of the same type, and that a comparison between different types fails and evaluates to false.
+With this decision, values of different types are compared as strings, so the comparison always has a meaningful result.
+For example, `"{sectnumlevels}" == 3` is now true when `sectnumlevels` is `3`.
+
+Operator rules::
+The documentation states that the operators follow the same rules as operators in Ruby.
+This reference is replaced by the comparison rules of this decision.
+
+The documentation does not describe the behavior for a malformed expression, a quoted value that contains an operator, or the order in which the expression is split and attribute references are resolved.
+This decision defines them.
+
+=== Compared to Asciidoctor
 
 The idioms documented for `ifeval`, which together cover almost all the expressions found in the census, produce the same result as in Asciidoctor:
 
