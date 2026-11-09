@@ -1,0 +1,403 @@
+= SDR-9: Define the Semantics of ifeval Expressions
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/71[asciidoc-lang#71]
+
+== Context
+
+The `ifeval` directive includes the lines it guards when its expression evaluates to true.
+The expression has never been specified.
+The documentation describes it informally and concludes with "`The operators follow the same rules as operators in Ruby.`"
+In practice, the reference implementation is the semantics.
+
+Asciidoctor resolves each side of the expression to a Ruby value, then sends the operator to the left-hand value.
+The result therefore depends on Ruby's coercions (`String#to_i`, `nil`, exceptions mapped to `false`).
+Asciidoctor.js ports this logic using `parseInt` and JavaScript operators, so the two implementations already disagree.
+Out of 25 probed expressions, they disagree on 13, and some results are wrong in both.
+
+For example, given `level=high` and `v=2.0.1`:
+
+[cols="2m,1,1"]
+|===
+|Expression |Asciidoctor (Ruby) |Asciidoctor.js
+
+|{level} == low
+|true (every bare word becomes `0`)
+|false
+
+|{v} == 2
+|true
+|true
+
+|"a<b" == "a<b"
+|false (split at the first `<`, even inside quotes)
+|false
+
+|"x" == 'x'
+|false (the closing quote is kept)
+|true
+
+|{missing} < 1
+|false
+|true
+
+|1 \| 2 (malformed)
+|guarded lines included
+|guarded lines included
+|===
+
+An implementation written in another language cannot be compatible with both, and the TCK has nothing to test against.
+We need to define `ifeval` precisely and independently of any host language.
+
+=== How ifeval is used
+
+The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus (155 repositories, 60,386 unique AsciiDoc files) contains 2,721 `ifeval` directives in 32 repositories.
+
+* About 94% of the valid expressions compare two quoted strings using `==` or `!=`, mostly `"{attr}" == "value"` (2,475 occurrences in 19 repositories).
+`'{attr}' == 'value'` and `"{attr}" == ""` also appear.
+* An unquoted attribute reference compared to a boolean literal (`{attr} == true`, `{attr} != false`) accounts for 127 occurrences in 4 repositories.
+* Numeric comparisons are rare (`{safe-mode-level} < 20`, `{optioncount} == 0`), with about 20 occurrences in 5 repositories.
+* Ambiguous forms occur, rarely, such as `"{asciidoctor-version}" < "1.5.7"` (compared lexicographically) and `{{ site.products.apim._3x.version }} < 3.6.0` (the version becomes the float `3.6` and the left-hand side becomes `0`).
+* 400 occurrences in 10 repositories reference attributes that are never defined in the documents themselves (they are set by the CLI, the build, or Antora), so the missing attribute case matters.
+
+=== Design principles
+
+The following principles were agreed on during the https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/ifeval.20semantics.20need.20to.20be.20specified[discussion on Zulip]:
+
+A well-defined, restricted core::
+AsciiDoc is not a programming language.
+The `ifeval` directive is meant to be a slightly less blunt tool than `ifdef` and `ifndef`, not an expression language.
+An expression is a single comparison between a left-hand operand and a right-hand operand.
+
+No quotes required::
+Quoting values is foreign to non-programmers.
+`{level} == low` must work as a writer expects, which is to say as a comparison of two strings.
+Unquoted operands get an implicit type: a number when they look like a number, a string otherwise.
+Quotes remain available to force a string.
+
+Never fail::
+No error blocks the conversion.
+A malformed or surprising expression is reported using a properly categorized message, and the document still converts.
+At worst, the result of the comparison surprises the author.
+
+== Accepted decision
+
+The specification will define the `ifeval` expression as a single comparison, `lhs op rhs`, with the following rules:
+
+. The expression is parsed using a quote-aware grammar *before* attribute references are resolved.
+An attribute value cannot change the structure of the expression.
+. A quoted operand is always a string, regardless of whether it's enclosed in single or double quotes.
+. An unquoted operand is typed after its attribute references are resolved.
+If its value matches the number syntax, it's a number.
+Otherwise, it's a string, kept as is.
+. If both operands are numbers, they're compared numerically.
+In all other cases, both operands are compared as strings, by Unicode code point.
+. An attribute reference to a missing attribute resolves to an empty value.
+. A malformed expression is reported as a warning and evaluates to false, so the guarded lines are excluded.
+Conversion continues.
+
+Logical operators (`&&`, `||`, `!`), grouping, and arithmetic (`+`, `-`, `*`, `/`, etc.) are not part of the language.
+
+== Decision summary
+
+=== Directive form
+
+The `ifeval` directive has no target.
+The expression is the text between the opening square bracket and the closing square bracket at the end of the line.
+
+[,asciidoc]
+----
+\ifeval::[{sectnumlevels} == 3]
+If the sectnumlevels attribute has the value 3, this sentence is included.
+\endif::[]
+----
+
+If a target is present (e.g., `ifeval::target[1 == 1]`), the directive is malformed (see <<malformed-expressions>>).
+
+=== Grammar
+
+The expression is parsed according to the following grammar, using the PEG formalism selected in SDR-4.
+
+----
+expression = _ operand _ operator _ operand _ EOF
+operand    = quoted / unquoted
+quoted     = '"' (!'"' .)* '"'
+           / "'" (!"'" .)* "'"
+unquoted   = !['"] (!(_ (operator / EOF)) .)+
+operator   = '==' / '!=' / '<=' / '>=' / '<' / '>'
+_          = [ \t]*
+----
+
+This grammar has the following properties:
+
+* Whitespace around the operator is optional and is not part of either operand.
+`{level}==low` and `{level} == low` are equivalent.
+* An operator character inside a quoted operand is not treated as the operator.
+`"a<b" == "a<b"` and `"a == b" == "a == b"` are valid comparisons.
+* A quoted operand cannot contain the quote character that encloses it.
+There's no escape mechanism.
+To include a double quote in the value, enclose the operand in single quotes, and vice versa.
+* An unquoted operand cannot start with a quote and cannot contain an operator.
+* An expression contains exactly one operator outside of quoted operands.
+A chain such as `1 < 2 < 3` does not match the grammar.
+
+=== Resolving attribute references
+
+Once the expression is parsed, the attribute references in each operand are resolved.
+For a quoted operand, only the text between the quotes is considered.
+No other substitution is applied.
+
+Since the operands are delimited before attribute references are resolved, an attribute value that contains a quote or an operator does not alter the structure of the expression.
+Given `q=a"b`, the expression `"{q}" == 'a"b'` compares the string `a"b` to the string `a"b`, and evaluates to true.
+
+A reference to a missing attribute resolves to an empty value, regardless of the value of the `attribute-missing` attribute.
+The idioms `"{attr}" == ""` and `'{attr}' == ''` therefore test whether an attribute is unset or empty.
+If `attribute-missing` is `warn`, the processor still reports the missing reference.
+
+=== Operand types
+
+An expression has two value types: number and string.
+
+A quoted operand is always a string.
+Its value is the text between the quotes after attribute references are resolved.
+The quote style has no effect, so `"x" == 'x'` evaluates to true.
+Quotes are how the author forces a string comparison, e.g., `"{v}" == "2.0"`.
+
+An unquoted operand is typed after attribute references are resolved and leading and trailing whitespace is removed:
+
+* If the value matches the number syntax, it's a number.
+* Otherwise, it's a string, kept as is.
+This includes the empty value.
+
+The number syntax is an optional minus sign, one or more digits, and an optional fractional part consisting of a period followed by one or more digits:
+
+----
+number = '-'? [0-9]+ ('.' [0-9]+)?
+----
+
+A number is interpreted as an exact decimal value.
+Thus, `2`, `2.0`, and `02` are the same number.
+Values such as `2.0.1`, `1e3`, `.5`, `+1`, and `0x10` don't match the number syntax, so they're strings.
+
+There's no dedicated boolean type.
+The literals `true` and `false` are strings, and comparing them as strings produces the expected result for the idioms `{attr} == true` and `{attr} != false`.
+Adding a boolean type would make the rules longer without changing the outcome of any equality comparison.
+
+=== Comparisons
+
+The operands are compared as follows:
+
+* If both operands are numbers, they're compared by numeric value.
+`{sectnumlevels} == 3`, `{safe-mode-level} < 20`, and `2.0 == 2` behave as expected.
+* In all other cases, both operands are compared as strings, using their text after attribute references are resolved.
+This includes a number compared to a string, in which case the number's original text is used.
+
+String equality is exact.
+It's case sensitive and no Unicode normalization is performed.
+String ordering (`<`, `<=`, `>`, `>=`) compares the strings by Unicode code point, one code point at a time, with a string that is a prefix of another string ordered first.
+
+These rules guarantee that a comparison always has a result.
+It never fails, regardless of the operand types.
+
+[#malformed-expressions]
+=== Malformed expressions
+
+An `ifeval` directive is malformed if:
+
+* it has a target;
+* the expression is empty; or
+* the expression does not match the grammar (e.g., no operator, more than one operator, an unknown operator such as `=` or `<>`, an operand missing, or an unterminated quote).
+
+The processor reports a malformed directive as a warning, including its location.
+The condition evaluates to false and the guarded lines are excluded.
+The directive still opens a conditional region, which must be closed by an `endif` directive like any other `ifeval` directive.
+Conversion continues.
+
+Excluding the guarded lines is the safer default.
+The author is more likely to notice missing content and the warning than to notice content that should have been hidden.
+
+=== Worked examples
+
+The following examples assume these attributes are set: `level=high`, `v=2.0.1`, `sectnumlevels=3`, `safe-mode-level=20`, `flag=true`, `n=02`, and `q=a"b`.
+The attribute `missing` is not set.
+
+[cols="2m,1,3"]
+|===
+|Expression |Result |Reason
+
+|{level} == low
+|false
+|`high` and `low` are compared as strings.
+
+|{level} == high
+|true
+|`high` and `high` are compared as strings.
+
+|{sectnumlevels} == 3
+|true
+|Both operands are numbers.
+
+|{sectnumlevels} == 3.0
+|true
+|Both operands are numbers, and `3.0` is the same number as `3`.
+
+|{n} == 2
+|true
+|`02` is a number.
+
+|"{sectnumlevels}" == "3"
+|true
+|Both operands are quoted, so they're compared as strings.
+
+|"{sectnumlevels}" == 3
+|true
+|A string and a number are compared as strings.
+
+|{v} == 2
+|false
+|`2.0.1` is not a number, so `2.0.1` and `2` are compared as strings.
+
+|{safe-mode-level} < 20
+|false
+|Both operands are numbers.
+
+|10 > 9
+|true
+|Both operands are numbers.
+
+|"10" > "9"
+|false
+|Both operands are quoted, and `1` comes before `9`.
+
+|"10.0.0" > "9.0.0"
+|false
+|Strings are ordered by code point, not as versions.
+
+|"x" == 'x'
+|true
+|The quote style has no effect.
+
+|"a<b" == "a<b"
+|true
+|The `<` is inside quotes, so it's not the operator.
+
+|"a == b" == "a == b"
+|true
+|The `==` is inside quotes, so it's not the operator.
+
+|"{q}" == 'a"b'
+|true
+|The attribute value is substituted after the operands are delimited.
+
+|{flag} == true
+|true
+|`true` and `true` are compared as strings.
+
+|{missing} == true
+|false
+|The empty string and `true` are compared as strings.
+
+|"{missing}" == ""
+|true
+|A missing attribute resolves to an empty value.
+
+|{missing} < 1
+|true
+|The empty string and `1` are compared as strings, and the empty string comes first.
+
+|1 \| 2
+|false (warning)
+|There's no operator.
+
+|1 < 2 < 3
+|false (warning)
+|There's more than one operator.
+
+|"abc == x
+|false (warning)
+|The quote is not terminated.
+
+|_(empty)_
+|false (warning)
+|The expression is empty.
+|===
+
+These examples are intended to be added to the TCK.
+
+== Backwards compatibility
+
+The idioms documented for `ifeval`, which together cover almost all the expressions found in the census, produce the same result as in Asciidoctor:
+
+* `"{attr}" == "value"` and `"{attr}" != "value"`
+* `'{attr}' == 'value'`
+* `"{attr}" == ""`
+* `{attr} == true` and `{attr} != false`
+* `{attr} < 20` and `{attr} == 0`, where the attribute value is an integer
+
+The behaviors that change are those that currently depend on Ruby coercions:
+
+Bare words::
+An unquoted value that isn't a number is no longer coerced to `0`.
+`{level} == low` now compares `high` and `low` instead of `0` and `0`.
+
+Values with more than one period::
+A value such as `2.0.1` or `3.6.0` is no longer truncated to a float.
+It's a string.
+`{v} == 2` (where `v=2.0.1`) now evaluates to false.
+
+Mixed quote styles::
+`"x" == 'x'` now evaluates to true.
+
+Operators and quotes inside quoted values::
+`"a<b" == "a<b"` is now parsed as a comparison between two strings that both contain `<`.
+
+Mixed types::
+A string compared to a number is no longer false by definition.
+`"3" == 3` now evaluates to true.
+`{missing} < 1` now evaluates to true, which matches Asciidoctor.js but not Asciidoctor.
+
+Malformed expressions::
+Guarded lines are now excluded instead of included, and a warning is reported.
+
+Version comparisons were already broken and remain unsupported.
+`"{asciidoctor-version}" < "1.5.7"` is compared by code point in Asciidoctor and with these rules, so `"1.5.10" < "1.5.7"` evaluates to true in both cases.
+The census found only a handful of these comparisons.
+
+== Rejected alternatives
+
+=== Defer to the semantics of a host language
+
+Defining `ifeval` as "`the operators follow the rules of language X`" is what we have today.
+It ties every implementation to the coercion rules of one language, which cannot be reproduced faithfully in another language without reimplementing that language's runtime behavior.
+Asciidoctor.js shows that even a deliberate port diverges.
+
+=== Require quotes around strings
+
+Treating an unquoted value that isn't a number as an error (or as `0`) would make the grammar stricter, but it goes against the design principle that writers should not have to quote values.
+`{level} == low` reads naturally and should do what it says.
+
+=== Report a type mismatch as an error
+
+Comparing a string to a number could be treated as an error, or always evaluate to false.
+That would make the result of an `ifeval` depend on details the author can't see, such as whether an attribute set from the CLI happens to look like a number.
+Falling back to a string comparison always produces a result and is easy to explain.
+
+=== Resolve attribute references before delimiting the operands
+
+If attribute references were resolved first, an attribute value containing a quote or an operator would change how the expression is parsed.
+The structure of the expression would depend on data that the author may not control, such as a value set by the build.
+Delimiting the operands first makes the structure of the expression visible in the source.
+
+=== Order strings that look like versions as versions
+
+Comparing dotted numbers segment by segment would make `"10.0.0" > "9.0.0"` and `{asciidoctor-version} < 2.0.10` behave as expected.
+However, it introduces a third, implicit type whose detection rules (number of segments, prerelease suffixes such as `2.0.0-rc.1`, leading `v`) would themselves need to be specified, and which an author could trigger by accident.
+Version comparisons are rare in the census.
+This feature can be proposed separately if there's demand for it.
+
+=== Logical operators, grouping, and arithmetic
+
+Support for `&&`, `||`, `!`, grouping, and arithmetic has been requested in the past.
+It would turn `ifeval` into an expression language, which is not the intent.
+Combining conditions remains possible by nesting conditional directives.
