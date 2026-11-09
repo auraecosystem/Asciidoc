@@ -43,7 +43,7 @@ It's customary to include a single space on either side of the operator, but the
 ...
 \endif::[]
 
-\ifeval::["{backend}" == "html5"]
+\ifeval::[{backend} == html5]
 ...
 \endif::[]
 
@@ -60,51 +60,60 @@ It's customary to include a single space on either side of the operator, but the
 The `ifeval` directive does not have a target.
 An expression contains exactly one operator.
 Logical operators (such as `&&` and `||`), grouping, and arithmetic (such as `+` and `-`) are not supported.
+To combine conditions, nest conditional directives.
 
 == Values
 
-Each expression value can reference the name of zero or more AsciiDoc attributes using the attribute reference syntax (for example, `+{backend}+`).
+Each value can be enclosed in quotes or written without quotes.
+Each value can reference zero or more AsciiDoc attributes using the attribute reference syntax (for example, `+{backend}+`).
 
-Attribute references are resolved (i.e., substituted) first.
-Once attributes references have been resolved, each value is coerced to a recognized type.
+The expression is split into its two values and its operator first.
+Attribute references are resolved afterwards.
+This means an attribute value that contains a quote or an operator cannot change how the expression is read.
 
-When you expect the attribute reference to resolve to a string, that is, a sequence of characters, enclose that side of the expression in quotes.
-For example:
+=== Quoted values
 
-.ifeval that compares two string expressions
+A value enclosed in double quotes (`"`) or single quotes (`'`) is always a string, that is, a sequence of characters.
+Both quote styles are equivalent, so `"html5"` and `'html5'` are the same value.
+
+.ifeval that compares two quoted values
 ----
 \ifeval::["{backend}" == "html5"]
 ----
 
-If you expect the attribute to resolve to a number, you do not need to enclose the expression in quotes.
-In this case, the values will be compared as numbers.
-The same rule applies to boolean values.
+Inside quotes, the characters that would otherwise be read as an operator (such as `<` or `==`) are part of the value.
+A quoted value cannot contain the quote character that encloses it.
+To include a double quote in the value, enclose the value in single quotes, and vice versa.
 
-You should not attempt to mix value types in a comparison.
-For example, the following expression is not valid:
+Quote a value when you want to make sure it's compared as a string, even if it looks like a number.
 
-.Invalid ifeval expression
+=== Values without quotes
+
+You don't have to enclose a value in quotes.
+Once its attribute references are resolved and the surrounding spaces are removed, a value without quotes is:
+
+* a *number* if it consists of an optional minus sign (`-`), one or more digits, and optionally a period followed by one or more digits (for example, `3`, `-1`, `0.5`, or `02`);
+* a *string* otherwise.
+
+For example, `3`, `3.0`, and `03` are the same number.
+Values such as `2.0.1`, `1e3`, `.5`, `true`, `low`, and the empty value are strings.
+
+.ifeval that compares two values without quotes
 ----
-\ifeval::["{sectnumlevels}" > 3]
+\ifeval::[{level} == low]
 ----
 
-The following values types are recognized:
+If the `level` attribute has the value `high`, the strings `high` and `low` are compared, and the condition is false.
 
-number:: Either an integer or floating-point value.
-quoted string:: Enclosed in either single (`'`) or double (`"`) quotes.
-boolean:: Literal value of `true` or `false`.
+=== Missing attributes
 
-=== How value type coercion works
+A reference to an attribute that isn't set resolves to an empty value, regardless of the value of the xref:attributes:unresolved-references.adoc[attribute-missing attribute].
+This makes it possible to check whether an attribute is unset or empty:
 
-If a value is enclosed in quotes, the characters between the quotes is used and always coerced to a string.
-
-If a value is *not* enclosed in quotes, it's subject to the following type coercion rules:
-
-* an empty value becomes nil (aka null) (and thus safe for use in a comparison).
-* a value of `true` or `false` becomes a boolean value.
-* a value of only repeating whitespace becomes a single whitespace string.
-* a value containing a period becomes a floating-point number.
-* any other value is coerced to an integer value.
+.ifeval that checks whether an attribute is unset or empty
+----
+\ifeval::["{release-version}" == ""]
+----
 
 == Operators
 
@@ -115,16 +124,81 @@ Checks if the two values are equal.
 `!=`::
 Checks if the two values are not equal.
 `<`::
-Checks whether the left-hand side is less than the right-hand side.
+Checks whether the left-hand value is less than the right-hand value.
 `+<=+`::
-Checks whether the left-hand side is less than or equal to the right-hand side.
+Checks whether the left-hand value is less than or equal to the right-hand value.
 `>`::
-Checks whether the left-hand side is greater than the right-hand side.
+Checks whether the left-hand value is greater than the right-hand value.
 `+>=+`::
-Checks whether the left-hand side is greater than or equal to the right-hand side.
+Checks whether the left-hand value is greater than or equal to the right-hand value.
 
-Both sides should be of the same value type.
-If they are not, the comparison will fail.
-If the comparison fails, the condition will evaluate to false (i.e., the content inside the directive will be skipped).
+== How values are compared
 
-The operators follow the same rules as operators in Ruby.
+If both values are numbers, they're compared by numeric value.
+For example, `{sectnumlevels} == 3.0` is true when `sectnumlevels` is `3`.
+
+In all other cases, both values are compared as strings, using their text once attribute references are resolved.
+That includes a number compared to a string.
+String comparisons are case sensitive.
+The `<`, `+<=+`, `>`, and `+>=+` operators order strings character by character, according to their Unicode code points.
+
+A comparison always has a result.
+It never fails, whatever the values are.
+
+The values `true` and `false` don't have a special meaning.
+They're compared as strings, which gives the expected result when checking whether an attribute is set to one of them:
+
+.ifeval that checks the value of a flag
+----
+\ifeval::[{is-snapshot} == true]
+----
+
+CAUTION: Strings that look like version numbers are not compared as versions.
+For example, `"10.0.0" > "9.0.0"` is false because the character `1` comes before the character `9`.
+
+The following table shows how some expressions are evaluated, assuming `level=high`, `v=2.0.1`, and `sectnumlevels=3`, and that the attribute `missing` is not set.
+
+[cols="2m,1,3"]
+|===
+|Expression |Result |Reason
+
+|{level} == low
+|false
+|`high` and `low` are compared as strings.
+
+|{sectnumlevels} == 3
+|true
+|Both values are numbers.
+
+|"{sectnumlevels}" == 3
+|true
+|A string and a number are compared as strings.
+
+|{v} == 2
+|false
+|`2.0.1` isn't a number, so `2.0.1` and `2` are compared as strings.
+
+|"10" > "9"
+|false
+|Both values are quoted, so they're compared as strings, and `1` comes before `9`.
+
+|"x" == 'x'
+|true
+|The quote style has no effect.
+
+|"a<b" == "a<b"
+|true
+|The `<` is inside quotes, so it's not the operator.
+
+|"{missing}" == ""
+|true
+|A missing attribute resolves to an empty value.
+|===
+
+== Malformed expressions
+
+An `ifeval` directive is malformed if it has a target, if its expression is empty, or if its expression isn't a single comparison.
+For example, the expression has no operator, more than one operator, a missing value, or a quote that isn't closed.
+
+A malformed directive doesn't stop the conversion of the document.
+The processor reports a warning, the condition evaluates to false, and the lines up to the matching `endif` directive are skipped.
