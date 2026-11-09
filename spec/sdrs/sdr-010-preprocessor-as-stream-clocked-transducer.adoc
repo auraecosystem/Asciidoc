@@ -250,6 +250,9 @@ The preprocessor tracks the delimiter lines of the following blocks, using the o
 
 A delimiter line closes the open block if it matches its opening delimiter, otherwise it opens a new block.
 
+The `separator` attribute of a table changes the cell separator, not the delimiter line.
+A table with a custom separator (e.g., `[separator=¦]`) is still delimited by `|===`, and a nested table by `!===`, so the preprocessor doesn't need to read the attribute.
+
 While a verbatim, passthrough, or table block is open, its lines are _opaque_: they aren't classified as attribute entries.
 Directives remain recognized and are evaluated against the state from before the block.
 Opacity is a write barrier, not a read barrier.
@@ -661,6 +664,6 @@ The census suggests they're rare in documents that don't use setext section titl
 * Whether D5 becomes a requirement in a future version, as a step toward a structural composition macro (`subdoc`) distinct from the textual include.
 * Whether attribute names follow the strict grammar or the sanitizing behavior of Asciidoctor.
 * The exact list of intrinsic attributes every processor must provide, and the rule that derived attributes (`doctype-*`, `backend-*`) are only updated in the header.
-* How a directive on the same line as the separator of an AsciiDoc table cell (`a|include::partial.adoc[]`) is processed.
+* How a directive on the same line as the separator of an AsciiDoc table cell (`a|include::partial.adoc[]`, or `¦include::partial.adoc[]` with a custom separator) is processed.
 Asciidoctor processes it when it parses the nested document of the cell.
 The census found this form in a single repository (47 files).
