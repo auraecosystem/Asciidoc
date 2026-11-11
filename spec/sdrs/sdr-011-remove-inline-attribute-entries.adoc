@@ -1,0 +1,233 @@
+= SDR-11: Remove Inline Attribute Entries from the AsciiDoc Language
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/57[asciidoc-lang#57]
+
+== Context
+
+An inline attribute entry sets or unsets a document attribute from within a line of text, using a form that looks like an attribute reference:
+
+[,asciidoc]
+----
+{set:name:value}
+{set:name}
+{set:name!}
+----
+
+This feature is useful for setting or unsetting an attribute in places where attribute entry lines aren't permitted, such as in a regular table cell or a list item.
+
+The AsciiDoc language documentation already discourages its use:
+
+[quote,'https://docs.asciidoctor.org/asciidoc/latest/attributes/inline-attribute-entries/[Inline Attribute Entries]']
+____
+You're strongly discouraged from using inline attribute entries unless you understand their limitations or they are a last resort for fulfilling a use case.
+It's very likely that this functionality will be removed from the AsciiDoc language since its behavior is difficult to define.
+____
+
+The specification outline also lists it as a future item ("Should we drop `+{set:...}+`?").
+We need to decide whether this feature is part of the language.
+
+The core of the problem is that an inline attribute entry is a side effect hidden inside an expression.
+An attribute reference reads the document state, whereas an inline attribute entry mutates it.
+That mutation happens when the text is processed, not where it appears in the document.
+As a result, its effect depends on the order in which an implementation processes the document rather than on the structure of the document.
+Asciidoctor 2.0.20 illustrates this with the following behaviors:
+
+* A value set in a table cell isn't scoped to that cell.
+It leaks into all the following cells, including the cells of other tables further down the document, until it's explicitly unset.
+* A value set in a section title isn't visible to a paragraph in that section, whereas the same value set in a paragraph is visible to the next paragraph.
+This is because Asciidoctor substitutes the section title while parsing (to generate the section ID), then restores the document attributes before converting the document.
+* Unsetting an attribute with `+{set:name!}+` drops the whole line containing it when the `attribute-undefined` attribute is `drop-line`.
+* The assignment isn't visible in the document model once the document has been loaded.
+
+In practice, the feature is almost exclusively used to color the background of table cells with the `cellbgcolor` attribute (see <<measured-on-real-world-documents>>).
+That use case only works because the HTML and DocBook converters read the `cellbgcolor` document attribute after the cell content is converted, which is a converter implementation detail rather than a language rule.
+
+== Accepted decision
+
+The specification will state that inline attribute entries aren't part of the AsciiDoc language.
+Text in the form `+{set:...}+` isn't an attribute reference and is interpreted as uninterpreted text.
+
+This decision was made both to keep the attribute model consistent (document attributes are only defined by attribute entry lines and the API) and to make writing an implementation easier.
+
+== Decision summary
+
+Document attributes can be set or unset in the document using attribute entry lines only.
+There's no inline form to set or unset a document attribute.
+
+An attribute reference is resolved by the inline preprocessor (see SDR-5) and only reads the value of an attribute.
+Resolving an attribute reference never changes the value of an attribute.
+This keeps the inline preprocessor free of side effects: the result of processing the inline content of a block doesn't depend on the inline content of other blocks, and an implementation is free to process blocks in any order (or lazily, or in parallel) without changing the result.
+
+The name of an attribute can't contain a colon.
+Therefore, `+{set:name:value}+` doesn't match the attribute reference rule, so it's not an attribute reference.
+No dedicated grammar rule is needed to recognize the former syntax: it falls through to uninterpreted text, like any other text enclosed in curly braces that isn't an attribute reference (e.g., `+{not an attribute}+`).
+
+A processor may log a warning when it encounters text that looks like an inline attribute entry, to help authors migrate their documents.
+This warning isn't required and doesn't change the parsed document.
+
+This SDR doesn't cover the counter syntax (`+{counter:name}+` and `+{counter2:name}+`), which also mutates the document state from within the inline content.
+It will be addressed separately.
+
+=== Grammar
+
+The following illustrative excerpt shows the attribute reference rule of the inline preprocessor.
+The attribute name rule only accepts letters, digits, underscores, and hyphens, so the former inline attribute entry form doesn't match.
+The counter forms are out of scope for this SDR and aren't shown.
+
+[,peg]
+----
+attribute_reference = '{' attribute_name '}'
+attribute_name = [a-zA-Z0-9_] [a-zA-Z0-9_-]*
+----
+
+=== Examples
+
+Consider the following paragraph:
+
+[,asciidoc]
+----
+The source files are located in {set:sourcedir:src/main/java}{sourcedir}.
+----
+
+Before this decision, Asciidoctor produces the text `The source files are located in src/main/java.` and sets the `sourcedir` document attribute as a side effect.
+
+After this decision, `+{set:sourcedir:src/main/java}+` is uninterpreted text, and the `sourcedir` attribute isn't set.
+Assuming `sourcedir` isn't defined elsewhere, `+{sourcedir}+` is a reference to a missing attribute.
+With the default handling of missing attributes (the reference is left as is), the paragraph produces the following ASG:
+
+[,json]
+----
+{
+  "name": "paragraph",
+  "type": "block",
+  "inlines": [
+    {
+      "name": "text",
+      "type": "string",
+      "value": "The source files are located in {set:sourcedir:src/main/java}{sourcedir}.",
+      "location": [{ "line": 1, "col": 1 }, { "line": 1, "col": 73 }]
+    }
+  ],
+  "location": [{ "line": 1, "col": 1 }, { "line": 1, "col": 73 }]
+}
+----
+
+The author should use an attribute entry line instead:
+
+[,asciidoc]
+----
+:sourcedir: src/main/java
+
+The source files are located in {sourcedir}.
+----
+
+Consider now the most common use of this feature in real-world documents:
+
+[,asciidoc]
+----
+|===
+|{set:cellbgcolor:#99dddd}turquoise
+|{set:cellbgcolor!}plain
+|===
+----
+
+Before this decision, Asciidoctor colors the background of the first cell, and the `cellbgcolor` attribute remains set until it's unset in the second cell.
+After this decision, the content of the cells is `+{set:cellbgcolor:#99dddd}turquoise+` and `+{set:cellbgcolor!}plain+`, and no attribute is set.
+
+=== TCK test cases
+
+The following test cases will be added to the TCK:
+
+* `+{set:name:value}+`, `+{set:name}+`, and `+{set:name!}+` in a paragraph are uninterpreted text.
+* A reference to an attribute that follows `+{set:name:value}+` doesn't resolve to `value`.
+* `+{set:name:value}+` in a table cell is uninterpreted text.
+
+== Alignment with the specification goals
+
+The goal of the first version of the specification is to match the AsciiDoc language as described by Asciidoctor 2.0.x as best as possible, but not to propagate deprecations (see the goal in `process/release-plan.adoc`).
+Inline attribute entries are documented as strongly discouraged and likely to be removed, which makes them a deprecated feature in all but name.
+
+Removing the feature also serves the parsing goals of the specification.
+Since SDR-5, attribute references are resolved by an inline preprocessor described by a formal grammar (SDR-4).
+Supporting inline attribute entries would require the inline preprocessor of one block to update a state that the inline preprocessor of the following blocks depends on.
+The result of parsing would then depend on the processing order, which the specification would have to define precisely, and which would prevent implementations from processing the inline content of blocks lazily or independently.
+
+[#backwards-compatibility]
+== Backwards compatibility
+
+=== Compared to the language documentation
+
+This is a breaking change: the language documentation describes the inline attribute entry syntax, whereas the specification won't support it.
+The documentation already warns that this feature is likely to be removed, so authors have been advised against relying on it.
+
+Documents that use an inline attribute entry will display the `+{set:...}+` text as is, and the attribute won't be set.
+Authors can migrate as follows:
+
+* Replace the inline attribute entry with an attribute entry line when the attribute is set in a place where an attribute entry line is permitted (e.g., before the paragraph or the list).
+* For the background color of a table cell, there's currently no equivalent in the language.
+The specification outline already considers allowing a table cell to have a role, which would be the recommended way to style a cell.
+In the meantime, a `cellbgcolor` attribute set with an attribute entry line before the table still applies to all the cells of the table in Asciidoctor, since it's a converter feature.
+
+[#measured-on-real-world-documents]
+=== Measured on real-world documents
+
+We searched for inline attribute entries in the corpus of the https://github.com/ggrossetie/asciidoc-census[asciidoc-census] project (154 public repositories, 63,638 AsciiDoc files, collected in November 2026), using the regular expression `+\{set:[^}]*\}+` on `.adoc`, `.asciidoc`, and `.asc` files.
+
+We found 184 matching lines in 16 files.
+After excluding the documentation of the feature itself, the test fixtures of AsciiDoc processors, a cheat sheet that demonstrates the syntax, and a false positive (a JSON payload in a code example), only 6 repositories use the feature:
+
+[cols="2,1,1"]
+|===
+|Repository |Lines |Attribute
+
+|apache/incubator-kie-docs
+|89
+|`cellbgcolor`
+
+|raspberrypi/documentation
+|31
+|`cellbgcolor`
+
+|aim42/aim42
+|28
+|`cellbgcolor`
+
+|docToolchain/docToolchain
+|18
+|`cellbgcolor`
+
+|riscv/riscv-isa-manual
+|2
+|`cellbgcolor`
+
+|asciidoctor-contrib/asciidoctor-latex (example)
+|1
+|`click_extras`
+|===
+
+In other words, the feature is used by less than 4% of the repositories in the corpus, and every use but one sets `cellbgcolor` to color the background of table cells.
+This confirms that the main impact of the removal is on table cell styling, which is better addressed by a dedicated syntax (e.g., a cell role) than by a general mechanism that mutates the document state.
+
+== Rejected alternatives
+
+=== Keep and improve inline attribute entries
+
+We could keep the syntax and define its semantics precisely, for example by scoping the assignment to the enclosing block or by defining the order in which the inline content of blocks is processed.
+
+This alternative was rejected because any precise definition would either differ from the current behavior (and thus still break the documents that rely on it, such as cell colors leaking into the following cells) or force implementations to process the document in a specific order.
+In both cases, the specification would carry the complexity of a feature that's rarely used and that has only one significant use case, which can be addressed by a dedicated syntax.
+
+=== Partial removal or limiting the scope
+
+We could keep the syntax in specific contexts only, such as table cells, or only allow specific attributes, such as `cellbgcolor`.
+
+This alternative was rejected because it's still a breaking change for the other contexts, while not simplifying the implementation: the syntax would still need to be recognized, and the side effect would still need to be ordered relative to the rest of the content.
+It would also turn a converter implementation detail (`cellbgcolor`) into a language rule.
+
+=== Recognize and discard the syntax
+
+We could recognize the `+{set:...}+` form and drop it from the output without setting the attribute, so that existing documents don't display the former syntax.
+
+This alternative was rejected because it requires a dedicated grammar rule for a feature that's no longer part of the language, and it hides the change from the author: the document would silently lose its styling or values instead of showing where it needs to be migrated.
