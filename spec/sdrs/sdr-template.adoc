@@ -1,0 +1,96 @@
+////
+SDR template
+
+Copy this file to spec/sdrs/sdr-NNN-short-description.adoc, where NNN is the next available SDR number.
+Remove the guidance comments (like this one) before submitting.
+See process/sdr-process.adoc for how an SDR is reviewed and accepted (time-boxed consensus).
+
+Every section below is required.
+An SDR that skips one of the required points (alignment, compatibility, grammar-based parsing, before/after examples) can be objected to on that basis alone.
+////
+= SDR-N: Title in Title Case
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/NN[asciidoc-lang#NN]
+//Sponsor:: Required if the author isn't a WG member: the WG member who seconds the SDR on the merge request.
+
+== Context
+
+////
+What problem does this SDR solve?
+Describe the current behavior (or the lack of a defined behavior), why it's a problem, and the questions the specification needs to answer.
+////
+
+== Accepted decision
+
+////
+State the decision in a few sentences.
+This section should be readable on its own.
+////
+
+== Decision summary
+
+////
+Describe the rules in detail.
+Use subsections as needed.
+////
+
+=== Grammar
+
+////
+Show that the syntax can be parsed with a grammar-based parser (PEG, see SDR-4).
+Ideally, include a grammar excerpt.
+////
+
+[,peg]
+----
+----
+
+=== Examples
+
+////
+Give concrete before/after examples: the AsciiDoc input and the expected result (for example, the ASG or the resulting structure).
+Reviewers should be able to assess the impact on their documents or implementation without digging into every detail.
+////
+
+[,asciidoc]
+----
+----
+
+=== TCK test cases
+
+////
+List or link the TCK test cases that pin the behavior described by this SDR.
+////
+
+== Alignment with the specification goals
+
+////
+Explain how the proposal serves the stated goals of the AsciiDoc Language Specification (see process/release-plan.adoc and process/scope.adoc).
+////
+
+[#backwards-compatibility]
+== Backwards compatibility
+
+////
+No major breaking changes for 1.0.
+Compatibility is measured against the AsciiDoc language user documentation contributed as the initial material for the specification (see https://projects.eclipse.org/proposals/asciidoc-language).
+Full compatibility isn't always possible, since some existing rules are inconsistent.
+Call out every deviation explicitly, with its rationale.
+////
+
+=== Compared to the language documentation
+
+=== Measured on real-world documents
+
+////
+Where possible, back the impact with data from real-world documents.
+Describe the corpus and the method, so the results can be reproduced.
+////
+
+== Rejected alternatives
+
+////
+Describe the alternatives that were considered and why they were rejected.
+////

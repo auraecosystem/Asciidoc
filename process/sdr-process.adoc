@@ -1,0 +1,188 @@
+= Specification Decision Record Process
+:url-chat: https://chat.asciidoc.org
+
+A Specification Decision Record (SDR) documents a decision about the AsciiDoc Language Specification, such as a new rule, a clarification of an existing behavior, or a deliberate deviation from it.
+SDRs are stored in the `spec/sdrs` directory of the repository.
+
+SDRs are accepted by <<time-boxed-consensus,time-boxed consensus>>: once an SDR is officially submitted, it's accepted after a fixed review window of two weeks unless someone raises a justified objection.
+The goal is to keep the specification moving when reviewers have limited time, without lowering the bar on quality or compatibility.
+
+== Context
+
+SDRs used to stall because acceptance implicitly depended on a few people.
+The most experienced members of the WG have the deepest knowledge of AsciiDoc but the least time, so other contributors tended to wait for their approval before moving on.
+
+Sparse feedback::
+Forming an opinion on an SDR often requires digging deep into the topic, so few people weigh in.
+
+No one wants to decide alone::
+Contributors are reluctant to settle a decision without collective input, which is the right instinct but leaves proposals open indefinitely.
+
+The most useful feedback is often not technical::
+Many reviewers can assess how a change affects real AsciiDoc documents, or an ongoing implementation that aims to be spec-compliant, without reviewing every technical detail.
+
+The result was that the project lead became a bottleneck, and momentum on the specification suffered.
+
+[#time-boxed-consensus]
+== Time-boxed consensus
+
+An SDR is accepted when its review window closes with no unresolved, justified objection.
+
+[#scope]
+=== Who it applies to
+
+This process applies to SDRs authored by members of the https://projects.eclipse.org/working-group/asciidoc[AsciiDoc Working Group] (WG).
+
+An SDR from someone outside the WG enters time-boxed consensus only once a WG member seconds it by sponsoring it on the merge request (MR).
+The review window starts when the sponsored SDR is announced.
+Without a sponsor, an external SDR isn't accepted through this process.
+
+[#steps]
+=== Steps
+
+. *Submit.*
+The author opens an MR on the specification repository, using the xref:../spec/sdrs/sdr-template.adoc[SDR template], and adds the *requires SDR* label.
+The MR is the single source of truth for the proposal and its discussion.
+While the SDR is being written, the MR stays in draft.
+
+. *Announce.*
+When the SDR is ready for review, the author marks the MR as ready and opens the review window on the MR (see <<review-window-on-gitlab>>).
+The author then announces the SDR in the asciidoc-lang channel on {url-chat}[Zulip] with a link to the MR and the closing date of the review window.
+Implementers are pinged through the dedicated Zulip user group.
+
+. *Review window.*
+The review window lasts two weeks from the announcement.
+Anyone can comment, ask questions, or suggest changes.
+The window stays open for the full two weeks even if project reviewers approve the SDR earlier, so others have a chance to weigh in.
+
+. *Object if needed.*
+An objection is raised as a thread on the MR.
+It must state a reason, ideally with an alternative.
+An objection without a rationale doesn't block.
+
+. *Extend if needed.*
+Anyone can request an extension in a comment on the MR, but the request must state what the person needs to check (for example, the impact on their implementation).
+The author or a committer then moves the closing date of the review window.
+The total review period, extensions included, can't exceed four weeks.
+At the end, the person either raises a justified objection or lets the SDR pass.
+
+. *Resolve.*
+If an objection is raised, it's resolved asynchronously first, in the MR thread or in a dedicated Zulip thread: the author revises the SDR, or the author and the objector agree on a compromise.
+If that fails, an on-demand technical spec call is scheduled, focused on the blocked SDR(s), with the people involved and interested implementers.
+Once the objection is resolved, the objector resolves the MR thread.
+If the objector doesn't respond for 7 days, a committer can dismiss the objection and resolve the thread, as described in the xref:governance.adoc#objections[governance process].
+A substantially revised SDR starts a new review window, with the same four-week limit.
+
+. *Accept.*
+If the window closes with no unresolved objection, the SDR is accepted and merged.
+If the author is a committer on the project, they merge it themselves.
+Otherwise, they ping a committer to merge it, referencing the closed review window.
+Acceptance is recorded on the MR and announced on Zulip.
+
+[#review-window-on-gitlab]
+=== Review window on GitLab
+
+The state of an SDR is tracked on its MR, using native GitLab features, so it can be read by both people and automation.
+
+Opening date::
+The author adds the date the review window opens at the top of the MR description, in the following form:
++
+----
+Review window opened: 2026-11-11
+----
++
+This date is used to check the four-week limit.
+When a substantially revised SDR starts a new review window, the author updates this date.
+
+Closing date::
+The closing date of the review window is the *Merge after* date of the MR (*Edit* > *Merge schedule* > *After*).
+GitLab doesn't allow the MR to be merged before that date, which keeps the window open for its full duration.
+The author sets it to two weeks after the opening date.
+An extension moves it, up to four weeks after the opening date.
+
+Objections::
+An objection is an unresolved thread on the MR.
+The project requires all threads to be resolved before an MR can be merged, so an open objection blocks the merge regardless of the closing date.
+Only the objector resolves an objection thread, except when a committer dismisses an unresponsive objection.
+Other threads, such as questions, are resolved by the author once they've been answered.
+
+The following table summarizes the possible states of an SDR.
+
+[cols="1,2"]
+|===
+|State |MR on GitLab
+
+|Being written
+|Draft, no *Merge after* date
+
+|In review
+|Ready, *Merge after* date two weeks after the opening date
+
+|Extended
+|Ready, *Merge after* date moved, at most four weeks after the opening date
+
+|Blocked by an objection
+|At least one unresolved thread
+
+|Accepted
+|*Merge after* date passed, no unresolved thread, ready to be merged
+|===
+
+[#required-content]
+== What an SDR must show
+
+Time-boxed consensus only works if every SDR makes its case on its own, so reviewers can judge it quickly.
+The xref:../spec/sdrs/sdr-template.adoc[SDR template] provides a section for each point below.
+
+Alignment with the spec's goals::
+How the proposal serves the stated goals of the AsciiDoc Language Specification.
+
+Compatibility with the existing language::
+No major breaking changes for 1.0, measured against the AsciiDoc language user documentation contributed as the initial material for the specification (see the https://projects.eclipse.org/proposals/asciidoc-language[project proposal]).
+Full compatibility isn't always possible, since some existing rules are inconsistent, so any deviation must be called out explicitly with its rationale.
+Where possible, the impact is backed by data from real-world documents.
+
+Grammar-based parsing::
+The syntax can be parsed with a grammar-based parser (PEG).
+Ideally, the SDR includes a grammar excerpt and TCK test cases.
+
+Before/after examples::
+Concrete AsciiDoc input and expected result, so reviewers can assess the impact on their documents or implementation without digging into every detail.
+
+An SDR that skips one of these points can be objected to on that basis alone.
+
+[#safeguards]
+== Safeguards
+
+Time-boxed consensus lowers the cost of each decision without removing anyone's ability to stop a bad one.
+
+Accepted isn't final::
+The specification still goes through a formal ballot before release, so an accepted SDR can be revisited before 1.0.
+
+Experts keep their voice::
+Project leads and other experienced members become reviewers rather than gatekeepers.
+They can object to any SDR within its window, and things keep moving when they lack the bandwidth.
+
+Silence must be informed::
+To avoid mistaking silence for agreement, a short digest of open SDRs and their closing dates is posted weekly on Zulip.
+A reminder is also posted a few days before the review window of an SDR closes (see <<automation>>).
+
+[#automation]
+== Automation
+
+A scheduled GitLab CI pipeline reads the state of the SDR MRs (see <<review-window-on-gitlab>>) and posts the following messages in the asciidoc-lang channel on Zulip:
+
+Weekly digest::
+Every Monday, the open SDRs grouped by state: in review (with their closing date), blocked by an unresolved thread, window closed and ready to be merged, and being written.
+The digest also lists the SDRs that need attention, such as an SDR in review with no *Merge after* date, or with a review period longer than four weeks.
+
+Closing reminder::
+Three days before the review window of an SDR closes, a reminder that it's the last chance to raise an objection or request an extension.
+Implementers are pinged through the dedicated Zulip user group.
+
+Closing day::
+On the day the review window closes, a message stating whether the SDR can be merged or is blocked by an unresolved thread.
+
+MRs with the *status::hold* label are ignored.
+Since the messages are computed from the MRs, an extension (a new *Merge after* date) or an objection (an unresolved thread) is taken into account automatically.
+The pipeline is defined in `.gitlab-ci.yml` and the script in `.gitlab/ci/sdr-reminders.mjs` (Node.js, with no dependencies).

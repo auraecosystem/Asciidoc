@@ -1,0 +1,40 @@
+# Reminders and weekly digest of SDR reviews on Zulip.
+# See the "Automation" section of process/sdr-process.adoc.
+#
+# Setup (requires the Maintainer role):
+#
+# 1. Create a generic bot on the Zulip server and subscribe it to the asciidoc-lang channel.
+# 2. In Settings > CI/CD > Variables, add:
+#    - ZULIP_SITE: URL of the Zulip server
+#    - ZULIP_BOT_EMAIL: email of the bot
+#    - ZULIP_BOT_API_KEY: API key of the bot (masked and protected)
+#    - optionally ZULIP_STREAM, ZULIP_TOPIC, ZULIP_MENTION (e.g. @*implementers*),
+#      SDR_REMINDER_DAYS, and SDR_DIGEST_WEEKDAY (see .gitlab/ci/sdr-reminders.mjs)
+# 3. In Build > Pipeline schedules, create a daily schedule on the main branch
+#    (e.g. 0 8 * * * in UTC) with the variable SDR_REMINDERS set to true.
+#    The digest is posted on Mondays, and the reminders every day when needed.
+#
+# To test the setup, run a pipeline manually (Build > Pipelines > Run pipeline) on main
+# with SDR_REMINDERS set to true and DRY_RUN set to true: the messages are printed in the job log.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+sdr-reminders:
+  image: node:26-alpine
+  rules:
+    - if: $SDR_REMINDERS == "true" && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")
+  script:
+    - node .gitlab/ci/sdr-reminders.mjs
+
+sdr-reminders-test:
+  image: node:26-alpine
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - .gitlab/ci/**/*
+  script:
+    - node --test .gitlab/ci/*.test.mjs
