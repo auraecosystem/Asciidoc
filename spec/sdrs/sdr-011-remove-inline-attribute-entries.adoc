@@ -3,6 +3,7 @@
 [horizontal]
 Related issues::
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/57[asciidoc-lang#57]
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/73[asciidoc-lang#73] (allow a table cell to have a role)
 
 == Context
 
@@ -167,7 +168,7 @@ Authors can migrate as follows:
 
 * Replace the inline attribute entry with an attribute entry line when the attribute is set in a place where an attribute entry line is permitted (e.g., before the paragraph or the list).
 * For the background color of a table cell, there's currently no equivalent in the language.
-The specification outline already considers allowing a table cell to have a role, which would be the recommended way to style a cell.
+Allowing a table cell to have a role, which would be the recommended way to style a cell, is proposed in https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/73[asciidoc-lang#73].
 In the meantime, a `cellbgcolor` attribute set with an attribute entry line before the table still applies to all the cells of the table in Asciidoctor, since it's a converter feature.
 
 [#measured-on-real-world-documents]
