@@ -15,8 +15,8 @@ We use public mailing lists and issue trackers to communicate.
 {url-dev-list}[Development mailing list]:: This list is where you can ask questions, raise concerns, hold general discussions, and float ideas about the development of the AsciiDoc language, its specification, grammar, and TCK.
 Announcements about the project's status and other community activities are also posted to this mailing list.
 
-{url-chat}[Zulip chat]:: The asciidoc-lang channel is where Specification Decision Records (SDRs) are announced, discussed, and tracked.
-A weekly digest of open SDRs and their closing dates is posted there.
+{url-chat}[Zulip chat]:: The asciidoc-lang channel is where Specification Decision Records (SDRs) are announced, and where a weekly digest of open SDRs and their closing dates is posted.
+Early discussions about an SDR can take place there, but the issue tracker remains the record: a summary of the discussion is posted to the issue or the merge request (MR).
 
 https://gitlab.eclipse.org/eclipse/asciidoc/asciidoc-lang/-/issues[Project issue tracker]:: The project issue tracker lives alongside the repository on Eclipse's GitLab instance.
 Use the issue tracker to file bug reports, specification additions and clarification requests, and user documentation issues.
@@ -94,19 +94,19 @@ Issues are evaluated and accepted by the project according to the project's xref
 [#sdrs]
 === Specification Decision Records (SDRs)
 
-Decisions that define or change the rules of the specification are documented as Specification Decision Records (SDRs) in the `spec/sdrs` directory.
+Decisions that define or change the rules of the specification are documented as Specification Decision Records (SDRs) in the [.path]_spec/sdrs_ folder.
 SDRs are accepted by time-boxed consensus, as described in xref:process/sdr-process.adoc[].
 In short:
 
 . Create the SDR from the xref:spec/sdrs/sdr-template.adoc[SDR template] and open a draft MR with the *requires SDR* label.
-If you aren't a member of the AsciiDoc WG, a WG member must sponsor your SDR on the MR before it's announced.
-. When the SDR is ready for review, mark the MR as ready, add `Review window opened: YYYY-MM-DD` at the top of its description, and set its *Merge after* date to two weeks later.
+If you aren't a member of the AsciiDoc WG, a WG member must endorse your SDR on the MR before it's announced.
+. When the SDR is ready for review, mark the MR as ready, add `Review window opened: YYYY-MM-DD` at the top of its description, and set its *Merge after* date to two (2) weeks later.
 . Announce the SDR in the asciidoc-lang channel on {url-chat}[Zulip] with a link to the MR and the closing date of the review window.
-. The review window lasts two weeks from the announcement.
-Anyone can request a motivated extension, which moves the *Merge after* date, up to a total review period of four weeks.
+. The review window lasts two (2) weeks from the announcement.
+Anyone can request a motivated extension in a comment on the MR, which moves the *Merge after* date, up to a total review period of four (4) weeks.
 . An objection is raised as a thread on the MR and must state a reason, ideally with an alternative.
 An unresolved thread blocks the merge.
-Objections are resolved on the MR or on Zulip first, then in an on-demand technical spec call if needed.
+Objections are resolved on the MR or on Zulip first (with a summary posted to the MR), then in an on-demand technical spec call if needed.
 Only the objector resolves their thread.
 . If the window closes with no unresolved objection, the SDR is accepted and merged.
 If you aren't a committer, ping a committer to merge it, referencing the closed review window.

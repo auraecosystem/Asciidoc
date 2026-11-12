@@ -37,10 +37,10 @@ If no one <<objections,objects>> by the end of the silent consensus period, the 
 === Time-boxed consensus
 
 Specification Decision Records (SDRs) are accepted by time-boxed consensus instead of silent consensus.
-Once an SDR is submitted as an MR and announced on Zulip, it's accepted after a review window of two weeks unless someone raises a justified <<objections,objection>>.
-The review window can be extended on motivated request, but the total review period can't exceed four weeks.
+Once an SDR is submitted as an MR and announced on Zulip, it's accepted after a review window of two (2) weeks unless someone raises a justified <<objections,objection>>.
+The review window can be extended on motivated request, but the total review period can't exceed four (4) weeks.
 An objection is raised as a thread on the MR and blocks the merge until it's resolved.
-This method applies to SDRs authored by AsciiDoc WG members, and to external SDRs once a WG member sponsors them.
+This method applies to SDRs authored by AsciiDoc WG members, and to external SDRs once a WG member endorses them.
 See xref:sdr-process.adoc[] for the complete process.
 
 === Assessments

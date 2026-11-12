@@ -2,9 +2,9 @@
 :url-chat: https://chat.asciidoc.org
 
 A Specification Decision Record (SDR) documents a decision about the AsciiDoc Language Specification, such as a new rule, a clarification of an existing behavior, or a deliberate deviation from it.
-SDRs are stored in the `spec/sdrs` directory of the repository.
+SDRs are stored in the [.path]_spec/sdrs_ folder of the repository.
 
-SDRs are accepted by <<time-boxed-consensus,time-boxed consensus>>: once an SDR is officially submitted, it's accepted after a fixed review window of two weeks unless someone raises a justified objection.
+SDRs are accepted by <<time-boxed-consensus,time-boxed consensus>>: once an SDR is officially submitted, it's accepted after a fixed review window of two (2) weeks unless someone raises a justified objection.
 The goal is to keep the specification moving when reviewers have limited time, without lowering the bar on quality or compatibility.
 
 == Context
@@ -33,16 +33,16 @@ An SDR is accepted when its review window closes with no unresolved, justified o
 
 This process applies to SDRs authored by members of the https://projects.eclipse.org/working-group/asciidoc[AsciiDoc Working Group] (WG).
 
-An SDR from someone outside the WG enters time-boxed consensus only once a WG member seconds it by sponsoring it on the merge request (MR).
-The review window starts when the sponsored SDR is announced.
-Without a sponsor, an external SDR isn't accepted through this process.
+An SDR from someone outside the WG enters time-boxed consensus only once a WG member endorses it on the merge request (MR).
+The review window starts when the endorsed SDR is announced.
+Without an endorsement, an external SDR isn't accepted through this process.
 
 [#steps]
 === Steps
 
 . *Submit.*
 The author opens an MR on the specification repository, using the xref:../spec/sdrs/sdr-template.adoc[SDR template], and adds the *requires SDR* label.
-The MR is the single source of truth for the proposal and its discussion.
+The MR is the single source of truth for the proposal (see <<discussions>>).
 While the SDR is being written, the MR stays in draft.
 
 . *Announce.*
@@ -51,7 +51,7 @@ The author then announces the SDR in the asciidoc-lang channel on {url-chat}[Zul
 Implementers are pinged through the dedicated Zulip user group.
 
 . *Review window.*
-The review window lasts two weeks from the announcement.
+The review window lasts two (2) weeks from the announcement.
 Anyone can comment, ask questions, or suggest changes.
 The window stays open for the full two weeks even if project reviewers approve the SDR earlier, so others have a chance to weigh in.
 
@@ -63,21 +63,31 @@ An objection without a rationale doesn't block.
 . *Extend if needed.*
 Anyone can request an extension in a comment on the MR, but the request must state what the person needs to check (for example, the impact on their implementation).
 The author or a committer then moves the closing date of the review window.
-The total review period, extensions included, can't exceed four weeks.
+The total review period, extensions included, can't exceed four (4) weeks.
 At the end, the person either raises a justified objection or lets the SDR pass.
 
 . *Resolve.*
-If an objection is raised, it's resolved asynchronously first, in the MR thread or in a dedicated Zulip thread: the author revises the SDR, or the author and the objector agree on a compromise.
+If an objection is raised, it's resolved asynchronously first, in the MR thread or in a dedicated Zulip thread, with a summary posted to the MR thread: the author revises the SDR, or the author and the objector agree on a compromise.
 If that fails, an on-demand technical spec call is scheduled, focused on the blocked SDR(s), with the people involved and interested implementers.
 Once the objection is resolved, the objector resolves the MR thread.
-If the objector doesn't respond for 7 days, a committer can dismiss the objection and resolve the thread, as described in the xref:governance.adoc#objections[governance process].
-A substantially revised SDR starts a new review window, with the same four-week limit.
+If the objector doesn't respond for seven (7) days, a committer can dismiss the objection and resolve the thread, as described in the xref:governance.adoc#objections[governance process].
+A substantially revised SDR starts a new review window, with the same limit of four (4) weeks.
 
 . *Accept.*
 If the window closes with no unresolved objection, the SDR is accepted and merged.
 If the author is a committer on the project, they merge it themselves.
 Otherwise, they ping a committer to merge it, referencing the closed review window.
 Acceptance is recorded on the MR and announced on Zulip.
+
+[#discussions]
+=== Where discussions happen
+
+The issue tracker is the record of each SDR.
+Early discussions, such as exploring the problem or comparing alternatives, can take place on Zulip, where conversations are easier to have.
+In that case, a summary of the discussion is posted to the issue or the MR.
+
+Anything that affects the process itself must be recorded on the issue or the MR: objections, extension requests, and the final decision.
+That way, the conversation can take place wherever it's easiest, but the record stays in one place.
 
 [#review-window-on-gitlab]
 === Review window on GitLab
@@ -91,14 +101,14 @@ The author adds the date the review window opens at the top of the MR descriptio
 Review window opened: 2026-11-11
 ----
 +
-This date is used to check the four-week limit.
+This date is used to check the limit of four (4) weeks.
 When a substantially revised SDR starts a new review window, the author updates this date.
 
 Closing date::
 The closing date of the review window is the *Merge after* date of the MR (*Edit* > *Merge schedule* > *After*).
 GitLab doesn't allow the MR to be merged before that date, which keeps the window open for its full duration.
-The author sets it to two weeks after the opening date.
-An extension moves it, up to four weeks after the opening date.
+The author sets it to two (2) weeks after the opening date.
+An extension moves it, up to four (4) weeks after the opening date.
 
 Objections::
 An objection is an unresolved thread on the MR.
@@ -116,10 +126,10 @@ The following table summarizes the possible states of an SDR.
 |Draft, no *Merge after* date
 
 |In review
-|Ready, *Merge after* date two weeks after the opening date
+|Ready, *Merge after* date two (2) weeks after the opening date
 
 |Extended
-|Ready, *Merge after* date moved, at most four weeks after the opening date
+|Ready, *Merge after* date moved, at most four (4) weeks after the opening date
 
 |Blocked by an objection
 |At least one unresolved thread
@@ -174,10 +184,10 @@ A scheduled GitLab CI pipeline reads the state of the SDR MRs (see <<review-wind
 
 Weekly digest::
 Every Monday, the open SDRs grouped by state: in review (with their closing date), blocked by an unresolved thread, window closed and ready to be merged, and being written.
-The digest also lists the SDRs that need attention, such as an SDR in review with no *Merge after* date, or with a review period longer than four weeks.
+The digest also lists the SDRs that need attention, such as an SDR in review with no *Merge after* date, or with a review period longer than four (4) weeks.
 
 Closing reminder::
-Three days before the review window of an SDR closes, a reminder that it's the last chance to raise an objection or request an extension.
+Three (3) days before the review window of an SDR closes, a reminder that it's the last chance to raise an objection or request an extension.
 Implementers are pinged through the dedicated Zulip user group.
 
 Closing day::
@@ -185,4 +195,4 @@ On the day the review window closes, a message stating whether the SDR can be me
 
 MRs with the *status::hold* label are ignored.
 Since the messages are computed from the MRs, an extension (a new *Merge after* date) or an objection (an unresolved thread) is taken into account automatically.
-The pipeline is defined in `.gitlab-ci.yml` and the script in `.gitlab/ci/sdr-reminders.mjs` (Node.js, with no dependencies).
+The pipeline is defined in [.path]_.gitlab-ci.yml_ and the script in [.path]_.gitlab/ci/sdr-reminders.mjs_ (Node.js, with no dependencies).
