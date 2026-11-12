@@ -60,7 +60,27 @@ It's customary to include a single space on either side of the operator, but the
 The `ifeval` directive does not have a target.
 An expression contains exactly one operator.
 Logical operators (such as `&&` and `||`), grouping, and arithmetic (such as `+` and `-`) are not supported.
-To combine conditions, nest conditional directives.
+
+=== Combining conditions
+
+To check that several conditions are all true, nest conditional directives.
+
+To check that at least one of several attributes is set, use `ifdef` with a comma-separated list of attribute names (e.g., `ifdef::a,b[]`).
+To check that at least one of several values matches, set an intermediate attribute, then check it:
+
+.Include content when the backend is html5 or docbook5
+----
+\ifeval::["{backend}" == "html5"]
+:show-banner:
+\endif::[]
+\ifeval::["{backend}" == "docbook5"]
+:show-banner:
+\endif::[]
+
+\ifdef::show-banner[]
+This sentence is included when the backend is html5 or docbook5.
+\endif::[]
+----
 
 == Values
 
@@ -97,6 +117,11 @@ Once its attribute references are resolved and the surrounding spaces are remove
 
 For example, `3`, `3.0`, and `03` are the same number.
 Values such as `2.0.1`, `1e3`, `.5`, `true`, `low`, and the empty value are strings.
+The empty value is not `0`.
+
+A value without quotes cannot contain a parenthesis (`(` or `)`).
+Parentheses are reserved for future use.
+To use a parenthesis in a value, enclose the value in quotes.
 
 .ifeval that compares two values without quotes
 ----
@@ -107,13 +132,36 @@ If the `level` attribute has the value `high`, the strings `high` and `low` are 
 
 === Missing attributes
 
-A reference to an attribute that isn't set resolves to an empty value, regardless of the value of the xref:attributes:unresolved-references.adoc[attribute-missing attribute].
-This makes it possible to check whether an attribute is unset or empty:
+A reference to an attribute that isn't set is handled the same way regardless of the value of the xref:attributes:unresolved-references.adoc[attribute-missing attribute]:
 
-.ifeval that checks whether an attribute is unset or empty
-----
-\ifeval::["{release-version}" == ""]
-----
+* In a quoted value, it resolves to an empty value.
+* In a value without quotes, the whole value is missing.
+A missing value is not equal to anything, so `==` is false and `!=` is true, and it cannot be ordered, so `<`, `+<=+`, `>`, and `+>=+` are false.
+
+An attribute that is set to an empty value is an empty string, quoted or not.
+In other words, quotes are what distinguish an attribute that isn't set from an attribute that is set to an empty value:
+
+[cols="1,2m"]
+|===
+|Check |Directive
+
+|The attribute is not set
+|ifndef::release-version[]
+
+|The attribute is set (empty or not)
+|ifdef::release-version[]
+
+|The attribute is not set, or is empty
+|ifeval::["{release-version}" == ""]
+
+|The attribute is set and empty
+|ifeval::[{release-version} == ""]
+
+|The attribute is set and not empty
+|ifeval::["{release-version}" != ""]
+|===
+
+TIP: To check whether an attribute is set, prefer `ifdef` and `ifndef`.
 
 == Operators
 
@@ -137,10 +185,14 @@ Checks whether the left-hand value is greater than or equal to the right-hand va
 If both values are numbers, they're compared by numeric value.
 For example, `{sectnumlevels} == 3.0` is true when `sectnumlevels` is `3`.
 
-In all other cases, both values are compared as strings, using their text once attribute references are resolved.
-That includes a number compared to a string.
+With the `==` and `!=` operators, values of any other kind are compared as strings, using their text once attribute references are resolved.
+That includes a number compared to a string, so `"3" == 3` is true.
 String comparisons are case sensitive.
-The `<`, `+<=+`, `>`, and `+>=+` operators order strings character by character, according to their Unicode code points.
+
+The `<`, `+<=+`, `>`, and `+>=+` operators require both values to be of the same kind.
+Two numbers are compared by numeric value, and two strings are ordered character by character, according to their Unicode code points.
+Ordering a string against a number doesn't make sense, so the comparison is false and the lines are skipped.
+For example, `{level} < 1` and `{level} >= 1` are both false when `level` is `high`.
 
 A comparison always has a result.
 It never fails, whatever the values are.
@@ -190,15 +242,31 @@ The following table shows how some expressions are evaluated, assuming `level=hi
 |true
 |The `<` is inside quotes, so it's not the operator.
 
+|{level} < 1
+|false
+|A string and a number cannot be ordered.
+
 |"{missing}" == ""
 |true
-|A missing attribute resolves to an empty value.
+|In a quoted value, a missing attribute resolves to an empty value.
+
+|{missing} == ""
+|false
+|Without quotes, a missing attribute is not equal to anything.
+
+|{missing} != false
+|true
+|Without quotes, a missing attribute is not equal to anything.
+
+|{missing} < 1
+|false
+|A missing value cannot be ordered.
 |===
 
 == Malformed expressions
 
 An `ifeval` directive is malformed if it has a target, if its expression is empty, or if its expression isn't a single comparison.
-For example, the expression has no operator, more than one operator, a missing value, or a quote that isn't closed.
+For example, the expression has no operator, more than one operator, only one value, a quote that isn't closed, or a parenthesis in a value without quotes.
 
 A malformed directive doesn't stop the conversion of the document.
 The processor reports a warning, the condition evaluates to false, and the lines up to the matching `endif` directive are skipped.
