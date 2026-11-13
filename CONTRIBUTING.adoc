@@ -99,7 +99,7 @@ SDRs are accepted by time-boxed consensus, as described in xref:process/sdr-proc
 In short:
 
 . Create the SDR from the xref:spec/sdrs/sdr-template.adoc[SDR template] and open a draft MR with the *requires SDR* label.
-If you aren't a member of the AsciiDoc WG, a WG member must endorse your SDR on the MR before it's announced.
+If you aren't an active member of the AsciiDoc WG, an active WG member must endorse your SDR on the MR before it's announced.
 . When the SDR is ready for review, mark the MR as ready, add `Review window opened: YYYY-MM-DD` at the top of its description, and set its *Merge after* date to two (2) weeks later.
 . Announce the SDR in the asciidoc-lang channel on {url-chat}[Zulip] with a link to the MR and the closing date of the review window.
 . The review window lasts two (2) weeks from the announcement.

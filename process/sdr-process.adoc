@@ -31,11 +31,15 @@ An SDR is accepted when its review window closes with no unresolved, justified o
 [#scope]
 === Who it applies to
 
-This process applies to SDRs authored by members of the https://projects.eclipse.org/working-group/asciidoc[AsciiDoc Working Group] (WG).
+This process applies to SDRs authored by active members of the https://projects.eclipse.org/working-group/asciidoc[AsciiDoc Working Group] (WG).
+Who is a member of the WG follows the definitions of participants set by the Eclipse Foundation and the https://www.eclipse.org/org/workinggroups/asciidoc-charter.php[working group's charter].
 
-An SDR from someone outside the WG enters time-boxed consensus only once a WG member endorses it on the merge request (MR).
+An SDR from someone who isn't an active WG member enters time-boxed consensus only once an active WG member endorses it on the merge request (MR).
 The review window starts when the endorsed SDR is announced.
 Without an endorsement, an external SDR isn't accepted through this process.
+
+Time-boxed consensus applies only to SDRs.
+Other changes follow the regular xref:governance.adoc#decision-process[decision process].
 
 [#steps]
 === Steps

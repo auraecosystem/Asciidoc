@@ -13,7 +13,7 @@ An SDR that skips one of the required points (alignment, compatibility, grammar-
 [horizontal]
 Related issues::
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/NN[asciidoc-lang#NN]
-//Endorsed by:: Required if the author isn't a WG member: the WG member who endorses the SDR on the merge request.
+//Endorsed by:: Required if the author isn't an active WG member: the active WG member who endorses the SDR on the merge request.
 
 == Context
 
