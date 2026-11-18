@@ -1,0 +1,190 @@
+// TODO insert xrefs to supporting sections once their available to reduce repitition
+= Emphasis Span
+
+== Description
+
+Text marked as emphasis indicates that the content is stressed or has a particular nuance compared to the surrounding content.
+An *emphasis span* is an inline element comprised of a sequence of characters that consists of uninterpreted text and inline markup, such as nested inline elements, resolved attribute references, inline passthrough placeholders, character references, etc.
+When converted to HTML, this element will likely be represented using a `<em>` tag.
+Document viewers and browsers typically render an emphasis span using the italic (or oblique) style of the same font family as the surrounding text.
+
+// FIXME the description section is meant to be non-normative; we may need to move to Syntax > Rules
+The emphasis span uses the underscore (`+_+`) as the formatting mark.
+Constrained text is marked as emphasis by enclosing it in a single pair of underscores (`+_text_+`).
+Unconstrained text is marked as emphasis by enclosing it in a pair of double underscores (e.g., `+t__e__xt+`).
+
+Unconstrained markup is matched without taking into account the surrounding characters.
+The first match wins.
+
+Whether constrained markup is matched depends on which characters are adjacent to the formatting marks.
+The constrained rule must meet the following criteria:
+
+* (assert) not alpha\d
+* formatting mark (i.e., underscore)
+* (assert) not space
+* one or more inline elements or uninterpretted characters
+* (assert) not space
+* formatting mark (i.e., underscore)
+* (assert) not alpha\d
+
+The term "`alpha\d`" matches any alpha character defined by Unicode (`+\p{Alpha}+`) as well the Arabic numerals 0 to 9 (`\d`).
+This character group can be summarized using the regular expression `[\p{Alpha}\d]`.
+It does not match an underscore, unlike the `\p{Word}` Unicode property.
+
+A span cannot overlap with another span (i.e., a span can only be a sibling or a child of another span).
+The beginning and end of the span must fall within the boundaries of the parent inline.
+
+=== Syntax examples
+
+.A single word with constrained emphasis
+[,asciidoc]
+----
+This coffee is _really_ good.
+----
+
+.Multiple words with constrained emphasis
+[,asciidoc]
+----
+This coffee is _very, very_ good.
+----
+
+.Unconstrained emphasis
+[,asciidoc]
+----
+CRUD stands for __C__reate, __R__ead, __U__pdate, and __D__elete.
+----
+
+== Form, content model, and context
+
+[cols="2h,4"]
+|===
+|Name |span
+|Type |inline
+|Variant |emphasis
+|Structural form |constrained, unconstrained
+|Content model |span
+|Formatting mark |underscore
+|Permitted content |uninterpreted text, alternate emphasis span form, other inline elements, resolved attribute references, inline passthrough placeholders
+|Disrupting markup |closing bracket of a parent macro (proposed)
+|Permitted parents |inline element that supports inlines (such as another span), basic block, block title, interpolated block attribute value, list item principal text, basic table cell
+|DOM interface |Span
+|===
+
+The unconstrained form takes precedence over the constrained form and is thus matched first.
+At the time the constrained and unconstrained emphasis spans are parsed, the inline preprocessor will have already been run.
+Only the value of attribute references will be visible at this time (and thus can influence parsing).
+Inline passthroughs are represented using placeholders.
+The passthrough content is restored after inline parsing is complete.
+
+If the inline parser cannot match the grammar rules for an emphasis span within a sequence of characters, the parser treats the markup as uninterpreted text and no warning is issued.
+For example, if the parser matches one underscore (`_`), i.e., a potential opening emphasis mark, in a sequence of characters but eventually encounters the end of the text without matching a second (closing) emphasis mark, the underscore in the character sequence has no special meaning an is passed through as uninterpreted text.
+
+An emphasis span cannot be empty.
+It may parse to empty (contain an empty array of inlines) if it contains only inline preprocessor directives that all resolve to empty.
+
+=== Attributes and metadata
+
+An emphasis span may have the following attributes:
+
+* id (shorthand form)
+* role(s) (shorthand form)
+
+These attributes are defined using a limited boxed attrlist that precedes the formatting mark pair (e.g., `+[.application]*ACME*+`)
+The limitation is that the attrlist may only contain attributes defined using the shorthand form.
+
+== Grammar
+
+The grammar rule for an emphasis span is defined as follows:
+
+----
+emphasis = unconstrained_emphasis / constrained_emphasis
+----
+
+The grammar rule for an unconstrained emphasis span is defined as follows:
+
+// NOTE in an implementation, the unconstrained_emphasis rule may need to capture
+// a preceding alpha_d* to ensure it sees an unconstrained form that follows a
+// run of alpha_d and thus win out over a constrained form
+----
+unconstrained_emphasis = '__' (code / strong / !'__' constrained_emphasis / open / macro / unconstrained_emphasis_other)+ '__'
+unconstrained_emphasis_other = alpha_d ('`' / '*' / '_' !'_' / '#') / not_mark_or_space+ (space not_mark_or_space+)* (space+ / &'__') / !'_' .
+----
+
+The grammar rule for a constrained emphasis span is defined as follows:
+
+----
+constrained_emphasis = '_' !space (code / strong / unconstrained_emphasis / open / macro / '_' !alpha_d / constrained_emphasis_other) (code / strong / unconstrained_emphasis / macro / constrained_emphasis_other)* '_' !alpha_d
+constrained_emphasis_other = alpha_d* constrained_left_mark_in_emphasis / not_mark_or_space+ (space not_mark_or_space+)* &('_' !alpha_d) / space+ (!'_' / &'__' &unconstrained_emphasis / '_') / '_' &alpha_d / escaped / !(' ' / '_') .
+----
+
+NOTE: These rules do not yet account for the optional boxed attrlist that precedes the marked text.
+
+These grammar rule do not take into account the behavior of the inline preprocessor.
+
+The rules' actions are expected to tranform the match into an ASG node.
+Here's how the rule action may be defined for the constrained emphasis span:
+
+[,js]
+----
+return {
+  name: 'span',
+  type: 'inline',
+  variant: 'emphasis',
+  form: 'constrained',
+  range: createRangeForSpan('constrained', range(), offset()),
+  inlines,
+}
+----
+
+The range is later translated into a location value by a postprocessor.
+
+== ASG and DOM
+
+The ASG schema for an emphasis span is a specialization of an inline span that extends an abstract inline parent and is defined as follows:
+
+[,json]
+----
+"inlineEmphasisSpan": {
+  "type": "object",
+  "allOf": [{ "$ref": "#/$defs/abstractParentInline" }],
+  "unevaluatedProperties": false,
+  "required": ["name", "variant", "form"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "const": "span"
+    },
+    "variant": {
+      "type": "string",
+      "const": "emphasis",
+    },
+    "form": {
+      "type": "string",
+      "enum": ["constrained", "unconstrained"]
+    }
+  }
+}
+----
+
+Here's an example of an ASG node for a constrained emphasis span that has multiple words:
+
+[,json]
+----
+{
+  "name": "span",
+  "type": "inline",
+  "variant": "emphasis",
+  "form": "constrained",
+  "inlines": [
+    {
+      "name": "text",
+      "type": "string",
+      "value": "very, very",
+      "location": [{ "line": 1, "col": 17 }, { "line": 1, "col": 26 }]
+    }
+  ],
+  "location": [{ "line": 1, "col": 16 }, { "line": 1, "col": 27 }]
+}
+----
+
+//== DOM

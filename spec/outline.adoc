@@ -1237,6 +1237,9 @@ The first match wins.
 
 === Emphasis (Italic)
 
+Initial page content done.
+See https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/blob/main/spec/modules/ROOT/pages/emphasis-span.adoc[Emphasis span].
+
 * type: inline element
 * structural form: constrained and unconstrained
 * content model: basic

@@ -10,6 +10,7 @@ For a detailed view of what's changed, refer to the {url-repo}/-/commits/main[co
 
 * Draft section in specification for paragraph (#35)
 * Draft section in specification for strong span (#37)
+* Draft section in specification for emphasis span
 * SDR-6: Define Parsing Rules for Positional Attribute to Named Attribute Mapping (#36)
 * SDR 7: Designate List Continuation as Universal Interrupting Line (#42)
 * SDR 8: Designate List Item as Interrupting Line only for Principal Text (#42)
