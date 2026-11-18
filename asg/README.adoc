@@ -23,7 +23,7 @@ To run the self test suite, invoke the npm `test` task:
 
 == Validate output files
 
-The TCK asserts that the ASG that an implementation produces the expected ASG for a given AsciiDoc input document.
+The TCK asserts that an implementation produces an ASG that matches the expected ASG for a given AsciiDoc input document.
 You can validate those expected output files using the npm `validate` task:
 
  $ npm run validate --dir=/path/to/tests
