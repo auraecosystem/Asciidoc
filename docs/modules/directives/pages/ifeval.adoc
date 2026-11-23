@@ -119,9 +119,8 @@ For example, `3`, `3.0`, and `03` are the same number.
 Values such as `2.0.1`, `1e3`, `.5`, `true`, `low`, and the empty value are strings.
 The empty value is not `0`.
 
-A value without quotes cannot contain a parenthesis (`(` or `)`).
-Parentheses are reserved for future use.
-To use a parenthesis in a value, enclose the value in quotes.
+A value without quotes cannot contain an operator character, nor the characters `&`, `|`, `(`, and `)`, which are reserved for future use.
+To use one of these characters in a value, enclose the value in quotes (for example, `"rock&roll"`).
 
 .ifeval that compares two values without quotes
 ----
@@ -132,36 +131,14 @@ If the `level` attribute has the value `high`, the strings `high` and `low` are 
 
 === Missing attributes
 
-A reference to an attribute that isn't set is handled the same way regardless of the value of the xref:attributes:unresolved-references.adoc[attribute-missing attribute]:
+A reference to an attribute that isn't set is left as is, whether the value is quoted or not.
+For example, if the `release-version` attribute isn't set, `{release-version}` and `"{release-version}"` are both the text `{release-version}`.
+The xref:attributes:unresolved-references.adoc[attribute-missing attribute] has no effect on preprocessor directives.
 
-* In a quoted value, it resolves to an empty value.
-* In a value without quotes, the whole value is missing.
-A missing value is not equal to anything, so `==` is false and `!=` is true, and it cannot be ordered, so `<`, `+<=+`, `>`, and `+>=+` are false.
+An attribute that is set to an empty value is an empty string, so `"{release-version}" == ""` is true only if the attribute is set to an empty value.
 
-An attribute that is set to an empty value is an empty string, quoted or not.
-In other words, quotes are what distinguish an attribute that isn't set from an attribute that is set to an empty value:
-
-[cols="1,2m"]
-|===
-|Check |Directive
-
-|The attribute is not set
-|ifndef::release-version[]
-
-|The attribute is set (empty or not)
-|ifdef::release-version[]
-
-|The attribute is not set, or is empty
-|ifeval::["{release-version}" == ""]
-
-|The attribute is set and empty
-|ifeval::[{release-version} == ""]
-
-|The attribute is set and not empty
-|ifeval::["{release-version}" != ""]
-|===
-
-TIP: To check whether an attribute is set, prefer `ifdef` and `ifndef`.
+TIP: To check whether an attribute is set, use `ifdef` and `ifndef`.
+To check that an attribute is set and not empty, nest `ifeval::["{release-version}" != ""]` inside `ifdef::release-version[]`.
 
 == Operators
 
@@ -247,26 +224,22 @@ The following table shows how some expressions are evaluated, assuming `level=hi
 |A string and a number cannot be ordered.
 
 |"{missing}" == ""
-|true
-|In a quoted value, a missing attribute resolves to an empty value.
-
-|{missing} == ""
 |false
-|Without quotes, a missing attribute is not equal to anything.
+|A reference to a missing attribute is left as is, so the text `{missing}` is compared with the empty string.
 
 |{missing} != false
 |true
-|Without quotes, a missing attribute is not equal to anything.
+|The text `{missing}` is not `false`.
 
 |{missing} < 1
 |false
-|A missing value cannot be ordered.
+|The text `{missing}` is a string, so it cannot be ordered against a number.
 |===
 
 == Malformed expressions
 
 An `ifeval` directive is malformed if it has a target, if its expression is empty, or if its expression isn't a single comparison.
-For example, the expression has no operator, more than one operator, only one value, a quote that isn't closed, or a parenthesis in a value without quotes.
+For example, the expression has no operator, more than one operator, only one value, a quote that isn't closed, or one of the reserved characters `&`, `|`, `(`, and `)` in a value without quotes.
 
 A malformed directive doesn't stop the conversion of the document.
 The processor reports a warning, the condition evaluates to false, and the lines up to the matching `endif` directive are skipped.
