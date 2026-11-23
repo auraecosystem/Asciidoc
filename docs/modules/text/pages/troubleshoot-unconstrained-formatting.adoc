@@ -102,8 +102,7 @@ Another example is a possessive, monospace phrase that ends in an "`s`".
 In this case, you must switch the monospace phrase to unconstrained formatting.
 
 ----
-The ``class```' static methods make it easy to operate
-on files and directories.
+The ``class```' static methods make it easy to operate on files and directories.
 ----
 
 .Rendered possessive, monospace phrase
@@ -111,14 +110,22 @@ on files and directories.
 The ``class```' static methods make it easy to operate on files and directories.
 ====
 
-Alternately, you could encode the curved apostrophe directly in the AsciiDoc source to get the same result.
+The above only works if there is no subsequent monospace text in the paragraph, so a better option is to encode the curved apostrophe directly in the AsciiDoc source to get the same result.
 
 ----
 The `class`’ static methods make it easy to operate on files and directories.
 ----
 
+Or alternatively, use `\{rsquo}`:
+
+----
+The `class`{rsquo} static methods make it easy to operate on files and directories.
+----
+
 This situation is expected to improve in the future when the AsciiDoc language switches to using a parsing expression grammar for inline formatting instead of the current regular expression-based strategy.
-For details, follow https://github.com/asciidoctor/asciidoctor/issues/61[Asciidoctor issue #61].
+For background, follow https://github.com/asciidoctor/asciidoctor/issues/61[Asciidoctor issue #61].
+A solution, however, will come from the https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang[AsciiDoc Language project], an effort launched by the AsciiDoc Working Group to produce a specification for AsciiDoc and develop a compliance program.
+
 
 [#escape-unconstrained]
 == Escape unconstrained formatting marks
