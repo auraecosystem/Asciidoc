@@ -4,6 +4,7 @@
 Related issues::
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/57[asciidoc-lang#57]
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/73[asciidoc-lang#73] (allow a table cell to have a role)
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/74[asciidoc-lang#74] (decide whether counters are part of the language)
 
 == Context
 
@@ -82,7 +83,7 @@ This warning isn't required and doesn't change the parsed document.
 This SDR doesn't cover the counter syntax (`+{counter:name}+` and `+{counter2:name}+`).
 A counter is a specialization of an inline attribute entry, since it also mutates the document state from within the inline content, and it raises the same concerns.
 However, counters serve a different purpose (numbering items across a document) that has no equivalent in the language, so the alternatives to offer need to be studied on their own.
-Counters will be addressed in a separate SDR.
+Counters will be addressed in a separate SDR (see https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/74[asciidoc-lang#74]).
 
 === Grammar
 
