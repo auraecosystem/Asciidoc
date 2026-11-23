@@ -68,8 +68,10 @@ No dedicated grammar rule is needed to recognize the former syntax: it falls thr
 A processor may log a warning when it encounters text that looks like an inline attribute entry, to help authors migrate their documents.
 This warning isn't required and doesn't change the parsed document.
 
-This SDR doesn't cover the counter syntax (`+{counter:name}+` and `+{counter2:name}+`), which also mutates the document state from within the inline content.
-It will be addressed separately.
+This SDR doesn't cover the counter syntax (`+{counter:name}+` and `+{counter2:name}+`).
+A counter is a specialization of an inline attribute entry, since it also mutates the document state from within the inline content, and it raises the same concerns.
+However, counters are used for different purposes (e.g., numbering items across a document), and authors rely on them more widely, so the alternatives to offer need to be studied on their own.
+Counters will be addressed in a separate SDR.
 
 === Grammar
 
