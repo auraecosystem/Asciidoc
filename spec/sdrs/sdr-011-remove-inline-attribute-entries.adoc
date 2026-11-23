@@ -42,6 +42,17 @@ This is because Asciidoctor substitutes the section title while parsing (to gene
 * Unsetting an attribute with `+{set:name!}+` drops the whole line containing it when the `attribute-undefined` attribute is `drop-line`.
 * The assignment isn't visible in the document model once the document has been loaded.
 
+It's also difficult (and unintuitive) to define what the scope of an inline attribute entry should be.
+An attribute entry line has a clear scope, since it applies to the rest of the document from the line where it's entered.
+An inline attribute entry appears inside a block, so authors expect it to be scoped to that block (the cell, the list item, or the paragraph).
+Asciidoctor uses a different scope depending on where the inline attribute entry is used:
+
+* In a regular table cell or a list item, the value applies to the rest of the document.
+* In an AsciiDoc table cell (`a|`), the value only applies to that cell, since the cell is parsed as a nested document.
+If the attribute is already defined in the parent document, the inline attribute entry is silently ignored, since the nested document inherits the attributes of its parent as locked values.
+
+Any scope the specification chose would either break the documents that rely on the current behavior or turn an implementation detail into a language rule.
+
 In practice, the feature is almost exclusively used to color the background of table cells with the `cellbgcolor` attribute (see <<measured-on-real-world-documents>>).
 That use case only works because the HTML and DocBook converters read the `cellbgcolor` document attribute after the cell content is converted, which is a converter implementation detail rather than a language rule.
 
