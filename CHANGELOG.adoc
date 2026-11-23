@@ -8,7 +8,7 @@ For a detailed view of what's changed, refer to the {url-repo}/-/commits/main[co
 
 === Added
 
-* SDR-10: Define the Preprocessor as a Stream-Clocked Line Transducer (#26)
+* SDR-10: Define the Preprocessor as an Independent Stage with def and undef (#26)
 
 == 0.3.0 (milestone build)
 
