@@ -134,6 +134,7 @@ If the `level` attribute has the value `high`, the strings `high` and `low` are 
 A reference to an attribute that isn't set is left as is, whether the value is quoted or not.
 For example, if the `release-version` attribute isn't set, `{release-version}` and `"{release-version}"` are both the text `{release-version}`.
 The xref:attributes:unresolved-references.adoc[attribute-missing attribute] has no effect on preprocessor directives.
+No warning is reported.
 
 An attribute that is set to an empty value is an empty string, so `"{release-version}" == ""` is true only if the attribute is set to an empty value.
 

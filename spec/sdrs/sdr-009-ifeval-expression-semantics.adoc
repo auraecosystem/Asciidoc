@@ -64,7 +64,7 @@ A comparison with an empty string is rare: `"{attr}" == ""` and `"{attr}" != ""`
 * No unquoted attribute reference is compared with `==` or `!=` to `""`, to a quoted attribute reference, or to another unquoted attribute reference, and none is ordered against a string.
 The unquoted references found are compared to `true`, `false`, or a number.
 * Only two expressions order an attribute reference against a string, both `"\{asciidoctor-version}" < "…"`, and this attribute is always set by Asciidoctor.
-* No `ifeval` expression contains `&`, `|`, `(`, or `)`.
+* None of the 2,721 directives contains `&`, `|`, `(`, or `)` in its expression.
 
 === Design principles
 
@@ -227,6 +227,7 @@ When it matters, the `ifeval` directive can be nested in an `ifdef` directive.
 The `attribute-missing` attribute controls how a reference to an unset attribute is handled during substitutions, that is, in content.
 Attribute references in preprocessor directives are resolved by the preprocessor, which is a separate phase, so `attribute-missing` doesn't apply to them.
 This is a deliberate choice, not an oversight.
+No diagnostic is reported for a reference to an unset attribute in an expression, since it's a valid value.
 Otherwise, the result of a conditional would depend on a setting that governs rendering, and some values, such as `drop-line`, don't have a meaning in an expression.
 
 This intentionally differs from AsciiDoc.py, which drops the whole expression and evaluates it to false, and from Asciidoctor, which always resolves a reference to an unset attribute to an empty value in an `ifeval` expression (as if `attribute-missing` were `drop`).
@@ -355,7 +356,7 @@ Without this rule, `{v} semver(>) 2` would already be a valid expression today (
 Similarly, `{level} == high || low` would be a valid expression today (the right operand `high || low`), and adding `||` later would change its meaning.
 
 Characters are reserved rather than words such as `AND` and `OR`, because the rule stays easy to state: if a value contains an operator character, quote it.
-The census found no `ifeval` expression that contains any of these characters.
+None of the 2,721 directives in the census contains any of these characters in its expression.
 
 [#worked-examples]
 === Worked examples
