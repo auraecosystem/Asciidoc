@@ -102,7 +102,7 @@ Another example is a possessive, monospace phrase that ends in an "`s`".
 In this case, you must switch the monospace phrase to unconstrained formatting.
 
 ----
-The ``class```' static methods make it easy to operate on files and directories.
+The ``class```' static methods, like glob, make it easy to operate on files and directories.
 ----
 
 .Rendered possessive, monospace phrase
@@ -110,22 +110,30 @@ The ``class```' static methods make it easy to operate on files and directories.
 The ``class```' static methods make it easy to operate on files and directories.
 ====
 
-The above only works if there is no subsequent monospace text in the paragraph, so a better option is to encode the curved apostrophe directly in the AsciiDoc source to get the same result.
+The above only works if there are no subsequent constrained monospace spans in the paragraph.
+If there are, the curved apostrophe syntax can get caught up in an unrelated constrained monospace pair.
+To remedy this interaction, the whole paragraph needs to be switched to unconstrainend monospace.
 
 ----
-The `class`’ static methods make it easy to operate on files and directories.
+The ``class```' static methods, like ``glob``, make it easy to operate on files and directories.
 ----
 
-Or alternatively, use `\{rsquo}`:
+Another option is to encode the curved apostrophe directly in the AsciiDoc source to get the same result.
 
 ----
-The `class`{rsquo} static methods make it easy to operate on files and directories.
+The `class`’ static methods, like `glob`, make it easy to operate on files and directories.
 ----
 
-This situation is expected to improve in the future when the AsciiDoc language switches to using a parsing expression grammar for inline formatting instead of the current regular expression-based strategy.
+You can also use the character reference for a curved apostrophe, which is mapped to the built-in `rsquo` attribute:
+
+----
+The `class`{rsquo} static methods, like `glob`, make it easy to operate on files and directories.
+----
+
+The complexity of this situation is due to the fact that AsciiDoc processors have used regular expression-based substitutions (i.e., search and replace) to perform inline parsing.
+When the AsciiDoc language switches to using a parsing expression grammar for inline formatting, this situation is likely to be alleviated.
 For background, follow https://github.com/asciidoctor/asciidoctor/issues/61[Asciidoctor issue #61].
-A solution, however, will come from the https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang[AsciiDoc Language project], an effort launched by the AsciiDoc Working Group to produce a specification for AsciiDoc and develop a compliance program.
-
+The solution will come from the https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang[AsciiDoc Language project], an effort launched by the AsciiDoc Working Group to produce a specification for AsciiDoc and develop a compliance program.
 
 [#escape-unconstrained]
 == Escape unconstrained formatting marks
