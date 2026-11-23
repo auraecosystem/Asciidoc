@@ -55,14 +55,16 @@ We need to define `ifeval` precisely and independently of any host language.
 The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus (155 repositories, 60,386 unique AsciiDoc files) contains 2,721 `ifeval` directives in 32 repositories.
 
 * About 94% of the valid expressions compare two quoted strings using `==` or `!=`, mostly `"{attr}" == "value"` (2,475 occurrences in 19 repositories).
-`'{attr}' == 'value'` and `"{attr}" == ""` also appear.
+`'{attr}' == 'value'` also appears.
+A comparison with an empty string is rare: `"{attr}" == ""` and `"{attr}" != ""` account for 3 occurrences in 2 repositories, and in each case the attribute is set before the test, sometimes to an empty value.
 * An unquoted attribute reference compared to a boolean literal (`{attr} == true`, `{attr} != false`) accounts for 127 occurrences in 4 repositories.
 * Numeric comparisons are rare (`\{safe-mode-level} < 20`, `{optioncount} == 0`), with about 20 occurrences in 5 repositories.
 * Ambiguous forms occur, rarely, such as `"\{asciidoctor-version}" < "1.5.7"` (compared lexicographically) and `{{ site.products.apim._3x.version }} < 3.6.0` (the version becomes the float `3.6` and the left-hand side becomes `0`).
 * 400 occurrences in 10 repositories reference attributes that are never defined in the documents themselves (they are set by the CLI, the build, or Antora), so the missing attribute case matters.
 * No unquoted attribute reference is compared with `==` or `!=` to `""`, to a quoted attribute reference, or to another unquoted attribute reference, and none is ordered against a string.
 The unquoted references found are compared to `true`, `false`, or a number.
-* No unquoted operand contains a parenthesis.
+* Only two expressions order an attribute reference against a string, both `"\{asciidoctor-version}" < "…"`, and this attribute is always set by Asciidoctor.
+* No `ifeval` expression contains `&`, `|`, `(`, or `)`.
 
 === Design principles
 
@@ -85,7 +87,7 @@ A malformed or surprising expression is reported using a properly categorized me
 At worst, the result of the comparison surprises the author.
 
 When in doubt, exclude::
-When a comparison doesn't make sense, such as ordering a word against a number or comparing an unset attribute, the guarded lines are excluded.
+When a comparison doesn't make sense, such as ordering a word against a number, the guarded lines are excluded.
 The author is more likely to notice missing content than content that should have been hidden.
 
 == Accepted decision
@@ -94,14 +96,14 @@ The specification will define the `ifeval` expression as a single comparison, `l
 
 . The expression is parsed using a quote-aware grammar *before* attribute references are resolved.
 An attribute value cannot change the structure of the expression.
+. A reference to an unset attribute is left as is, in a quoted or an unquoted operand.
+`{missing}` is the text `{missing}`.
+The `attribute-missing` attribute has no effect on preprocessor directives.
 . A quoted operand is always a string, regardless of whether it's enclosed in single or double quotes.
-A reference to an unset attribute in a quoted operand resolves to an empty value.
 . An unquoted operand is typed after its attribute references are resolved.
 If its value matches the number syntax, it's a number.
 Otherwise, it's a string, kept as is.
 An empty value is a string, not `0`.
-. An unquoted operand that references an unset attribute has no value.
-It's not equal to anything, and it cannot be ordered.
 . Equality (`==`, `!=`) compares two numbers numerically, and compares any other pair of values as strings.
 . Ordering (`<`, `+<=+`, `>`, `>=`) requires both operands to have the same type.
 Two numbers are compared numerically, and two strings by Unicode code point.
@@ -110,7 +112,7 @@ Otherwise, the comparison evaluates to false, without a warning.
 Conversion continues.
 
 Logical operators (`&&`, `||`, `!`), grouping, and arithmetic (`+`, `-`, `*`, `/`, etc.) are not part of the language.
-The target of the directive and parentheses in an unquoted operand are reserved for future extensions, such as a version comparison.
+The target of the directive and the characters `&`, `|`, `(`, and `)` in an unquoted operand are reserved for future extensions, such as logical operators, grouping, or a version comparison.
 
 == Decision summary
 
@@ -137,7 +139,8 @@ expression = _ operand _ operator _ operand _ EOF
 operand    = quoted / unquoted
 quoted     = '"' (!'"' .)* '"'
            / "'" (!"'" .)* "'"
-unquoted   = !['"] (!(_ (operator / EOF)) ![()] .)+
+unquoted   = !['"] (!(_ (operator / EOF)) !reserved .)+
+reserved   = [&|()]
 operator   = '==' / '!=' / '<=' / '>=' / '<' / '>'
 _          = [ \t]*
 ----
@@ -152,8 +155,9 @@ This grammar has the following properties:
 There's no escape mechanism.
 To include a double quote in the value, enclose the operand in single quotes, and vice versa.
 * An unquoted operand cannot start with a quote and cannot contain an operator.
-* An unquoted operand cannot contain a parenthesis (see <<reserved-syntax>>).
+* An unquoted operand cannot contain a reserved character (`&`, `|`, `(`, or `)`), see <<reserved-syntax>>.
 A quoted operand can.
+In other words, a value that contains an operator character or a reserved character must be quoted.
 * An expression contains exactly one operator outside of quoted operands.
 A chain such as `1 < 2 < 3` does not match the grammar.
 
@@ -166,14 +170,7 @@ No other substitution is applied.
 Since the operands are delimited before attribute references are resolved, an attribute value that contains a quote or an operator does not alter the structure of the expression.
 Given `q=a"b`, the expression `"{q}" == 'a"b'` compares the string `a"b` to the string `a"b`, and evaluates to true.
 
-A reference to an unset attribute is handled the same way regardless of the value of the `attribute-missing` attribute:
-
-* In a quoted operand, it resolves to an empty value.
-The idioms `"{attr}" == ""` and `'{attr}' == ''` therefore test whether an attribute is unset or empty.
-* In an unquoted operand, the operand has no value (see <<unset-attributes>>).
-This applies whether the operand consists of the reference alone (`{missing}`) or also contains other text (`abc{missing}`).
-
-If `attribute-missing` is `warn`, the processor still reports the missing reference.
+A reference to an unset attribute is left as is, see <<unset-attributes>>.
 
 === Operand types
 
@@ -206,25 +203,42 @@ The literals `true` and `false` are strings, and comparing them as strings produ
 Adding a boolean type would make the rules longer without changing the outcome of any equality comparison.
 
 [#unset-attributes]
-=== Unset attributes in unquoted operands
+=== Unset attributes
 
-An unquoted operand that references an unset attribute has no value.
-It's neither a number nor a string, and it's not equal to anything, including another operand that has no value:
+A reference to an unset attribute is left as is, whether the operand is quoted or not.
+If `missing` is not set, `{missing}` and `"{missing}"` are both the text `{missing}`, and `abc{missing}` is the text `abc{missing}`.
+The operand is then typed and compared like any other operand, so it's a string.
 
-* `==` evaluates to false;
-* `!=` evaluates to true;
-* `<`, `+<=+`, `>`, and `>=` evaluate to false.
+This rule doesn't add a new kind of value, and it gives the expected result for the common idioms:
 
-Quoting is what distinguishes an unset attribute from an empty one.
-Without quotes, `{attr}` stands for the attribute itself, and an unset attribute has nothing to compare.
-With quotes, `"{attr}"` stands for text, and an unset attribute contributes no text.
-An attribute that is set to an empty value is an empty string in both cases.
+* `{missing} == ""` and `"{missing}" == ""` evaluate to false, since the attribute isn't set to an empty value;
+* `{missing} == true` evaluates to false, and `{missing} != false` evaluates to true, which reads as "`enabled unless explicitly disabled`";
+* `{missing} < 1` evaluates to false, since a string and a number cannot be ordered.
 
-As a result, each of the following checks can be written with a single directive:
+An attribute that is set to an empty value is an empty string, so `{empty-value} == ""` and `"{empty-value}" == ""` evaluate to true.
+
+Ordering an unset attribute against a string compares the text of the reference by code point, which gives an arbitrary result.
+For example, `{missing} > "a"` evaluates to true, since `{` (U+007B) is ordered after digits and ASCII letters.
+The census has no such comparison with an attribute that may be unset.
+When it matters, the `ifeval` directive can be nested in an `ifdef` directive.
+
+==== Relationship with attribute-missing
+
+The `attribute-missing` attribute controls how a reference to an unset attribute is handled during substitutions, that is, in content.
+Attribute references in preprocessor directives are resolved by the preprocessor, which is a separate phase, so `attribute-missing` doesn't apply to them.
+This is a deliberate choice, not an oversight.
+Otherwise, the result of a conditional would depend on a setting that governs rendering, and some values, such as `drop-line`, don't have a meaning in an expression.
+
+This intentionally differs from AsciiDoc.py, which drops the whole expression and evaluates it to false, and from Asciidoctor, which always resolves a reference to an unset attribute to an empty value in an `ifeval` expression (as if `attribute-missing` were `drop`).
+
+==== Checking whether an attribute is set
+
+`ifdef` and `ifndef` are the recommended way to check whether an attribute is set.
+The following table shows how to write the most common checks:
 
 [cols="1,2m"]
 |===
-|Check |Directive
+|Check |Directives
 
 |The attribute is unset
 |ifndef::foo[]
@@ -232,23 +246,18 @@ As a result, each of the following checks can be written with a single directive
 |The attribute is set (empty or not)
 |ifdef::foo[]
 
-|The attribute is unset or empty
+|The attribute is set and empty
 |ifeval::["{foo}" == ""]
 
-|The attribute is set and empty
-|ifeval::[{foo} == ""]
-
 |The attribute is set and not empty
-|ifeval::["{foo}" != ""]
+|ifdef::foo[] + ifeval::["{foo}" != ""]
 
 |The attribute is equal to a value
 |ifeval::["{foo}" == "x"]
 |===
 
-`ifdef` and `ifndef` remain the recommended way to check whether an attribute is set.
-These rules make `ifeval` consistent when it's used for that purpose.
-
-Since `!=` evaluates to true, the idiom `{attr} != false` includes the guarded lines when the attribute is unset, which reads as "`enabled unless explicitly disabled`".
+The `+` sign denotes nested directives.
+An unset attribute is not equal to `""`, so `"{foo}" != ""` alone is true when the attribute is unset or set to a value that isn't empty.
 
 === Comparisons
 
@@ -270,12 +279,11 @@ The ordering operators (`<`, `+<=+`, `>`, `>=`) require both operands to have th
 * Otherwise, the comparison evaluates to false.
 
 Ordering a word against a number doesn't make sense, and ordering the text of a number against a word by code point would give an arbitrary result.
-For example, `{missing} < 1` would evaluate to true because the empty string is ordered before `1`.
+For example, `{empty-value} < 1` would evaluate to true because the empty string is ordered before `1`.
 Instead, the guarded lines are excluded.
 
 No warning is reported, because the expression is well formed.
 The type of an operand often depends on a value set outside the document, such as by the CLI or the build, so a warning could be noisy.
-If `attribute-missing` is `warn`, a reference to an unset attribute is still reported.
 
 Since an ordering between values of different types is always false, `!(a < b)` is not equivalent to `a >= b`.
 The `ifeval` directive has no negation operator, so an author can't observe it.
@@ -320,7 +328,7 @@ An `ifeval` directive is malformed if:
 
 * it has a target;
 * the expression is empty; or
-* the expression does not match the grammar (e.g., no operator, more than one operator, an unknown operator such as `=` or `<>`, an operand missing, an unterminated quote, or a parenthesis in an unquoted operand).
+* the expression does not match the grammar (e.g., no operator, more than one operator, an unknown operator such as `=` or `<>`, an operand missing, an unterminated quote, or a reserved character in an unquoted operand).
 
 The processor reports a malformed directive as a warning, including its location.
 The condition evaluates to false and the guarded lines are excluded.
@@ -333,15 +341,21 @@ The author is more likely to notice missing content and the warning than to noti
 [#reserved-syntax]
 === Reserved syntax
 
-Comparing versions (e.g., `2.0.10 > 2.0.9`) is out of the scope of this decision.
-Two forms were discussed to add it later, both explicit:
+Logical operators, grouping, and version comparison are out of the scope of this decision, but they might be added later.
+To keep room for them, the target of the directive and the characters `&`, `|`, `(`, and `)` in an unquoted operand are reserved, so they're malformed for now.
+A value that contains one of these characters must be quoted, just like a value that contains `<` or `=`.
 
-* a target that selects how the expression is compared, e.g., `ifeval::semver[\{asciidoctor-version} >= 2.0.10]`;
-* a modifier that wraps the operator, e.g., `ifeval::[\{asciidoctor-version} semver(>=) 2.0.10]`.
+The reserved characters leave room for:
 
-To keep both forms available, the target and parentheses in an unquoted operand are malformed.
+* logical operators, such as `&&` and `||`;
+* grouping, with parentheses;
+* a version comparison, using either a target that selects how the expression is compared (e.g., `ifeval::semver[\{asciidoctor-version} >= 2.0.10]`) or a modifier that wraps the operator (e.g., `ifeval::[\{asciidoctor-version} semver(>=) 2.0.10]`).
+
 Without this rule, `{v} semver(>) 2` would already be a valid expression today (the left operand `{v} semver(`, the operator `>`, and the right operand `) 2`), and giving it a new meaning later would change the result of valid documents.
-The census found no unquoted operand with a parenthesis.
+Similarly, `{level} == high || low` would be a valid expression today (the right operand `high || low`), and adding `||` later would change its meaning.
+
+Characters are reserved rather than words such as `AND` and `OR`, because the rule stays easy to state: if a value contains an operator character, quote it.
+The census found no `ifeval` expression that contains any of these characters.
 
 [#worked-examples]
 === Worked examples
@@ -515,31 +529,41 @@ The reason is given when the result isn't obvious.
 |false
 |The empty value is a string, not `0`.
 
-3+h|Empty and unset attributes
+3+h|Empty attributes
 
-|"{missing}" == ""
+|{empty-value} == ""
 |true
-|In a quoted operand, an unset attribute resolves to an empty value.
-
-|'{missing}' == ''
-|true
-|
+|`empty-value` is set to an empty value, so `{empty-value}` is the empty string.
 
 |"{empty-value}" == ""
 |true
 |
 
-|{empty-value} == ""
+|'{empty-value}' == ''
 |true
-|`empty-value` is set, so `{empty-value}` is the empty string.
+|
+
+|{empty-value} != ""
+|false
+|
+
+|"abc{empty-value}" == "abc"
+|true
+|
+
+3+h|Unset attributes
 
 |{missing} == ""
 |false
-|`{missing}` is unquoted and unset, so it has no value, and it's not equal to anything.
+|`{missing}` is left as is, so the text `{missing}` is compared with the empty string.
+
+|"{missing}" == ""
+|false
+|A reference to an unset attribute is left as is, even in a quoted operand.
 
 |{missing} != ""
 |true
-|An operand with no value is not equal to anything.
+|The text `{missing}` is not empty.
 
 |{missing} == true
 |false
@@ -547,11 +571,11 @@ The reason is given when the result isn't obvious.
 
 |{missing} != false
 |true
-|An operand with no value is not equal to anything.
+|The text `{missing}` is not `false`.
 
 |{missing} == 0
 |false
-|
+|The text `{missing}` and `0` are compared as strings.
 
 |{missing} != 0
 |true
@@ -559,31 +583,39 @@ The reason is given when the result isn't obvious.
 
 |{missing} < 1
 |false
-|An operand with no value cannot be ordered.
+|The text `{missing}` is a string, so it cannot be ordered against a number.
 
 |{missing} >= 1
 |false
-|An operand with no value cannot be ordered, whatever the operator.
+|A string and a number cannot be ordered, whatever the operator.
+
+|{missing} > "a"
+|true
+|The text `{missing}` is compared by code point, and `{` is ordered after `a`.
 
 |{missing} == {other}
 |false
-|An operand with no value is not equal to another operand with no value.
+|The texts `{missing}` and `{other}` are different.
 
 |{missing} == {missing}
-|false
-|An operand with no value is not even equal to itself.
+|true
+|Both operands are the text `{missing}`.
+
+|{missing} == "{missing}"
+|true
+|Both operands are the text `{missing}`.
 
 |{empty-value} == {missing}
 |false
-|`{empty-value}` is the empty string, and `{missing}` has no value.
+|The empty string and the text `{missing}` are different.
 
 |abc{missing} == abc
 |false
-|The unquoted operand references an unset attribute, so it has no value.
+|The operand is the text `abc{missing}`.
 
 |"abc{missing}" == "abc"
-|true
-|In a quoted operand, an unset attribute resolves to an empty value.
+|false
+|The operand is the text `abc{missing}`.
 
 3+h|Malformed expressions
 
@@ -622,6 +654,18 @@ The reason is given when the result isn't obvious.
 |{v} semver(>) 2.0
 |false (warning)
 |An unquoted operand cannot contain a parenthesis (reserved for future extensions).
+
+|{level} == high \|\| low
+|false (warning)
+|An unquoted operand cannot contain `\|` (reserved for future extensions).
+
+|{level} == rock&roll
+|false (warning)
+|An unquoted operand cannot contain `&`.
+
+|{level} == "rock&roll"
+|false
+|A quoted operand can contain a reserved character, and `high` and `rock&roll` are compared as strings.
 
 |_(empty)_
 |false (warning)
@@ -667,8 +711,7 @@ The documentation's rule turns every word into `0`, which makes `{level} == low`
 
 Empty and whitespace-only values::
 The documentation states that an empty unquoted value becomes nil, and that a value of only whitespace becomes a single space.
-With this decision, an unquoted operand that references an unset attribute has no value, which is close to nil.
-An empty or whitespace-only value that doesn't come from an unset attribute is the empty string, since surrounding whitespace is removed from an unquoted value.
+With this decision, both become the empty string, since surrounding whitespace is removed from an unquoted value.
 
 Booleans::
 The documentation describes `true` and `false` as a boolean type.
@@ -684,18 +727,19 @@ Operator rules::
 The documentation states that the operators follow the same rules as operators in Ruby.
 This reference is replaced by the comparison rules of this decision.
 
-The documentation does not describe the behavior for a malformed expression, a quoted value that contains an operator, or the order in which the expression is split and attribute references are resolved.
+The documentation does not describe the behavior for a malformed expression, a quoted value that contains an operator, a reference to an unset attribute, or the order in which the expression is split and attribute references are resolved.
 This decision defines them.
 
 === Compared to Asciidoctor
 
-The idioms documented for `ifeval`, which together cover almost all the expressions found in the census, produce the same result as in Asciidoctor, whether the attribute is set or not:
+The idioms found in the census produce the same result as in Asciidoctor, whether the attribute is set or not:
 
 * `"{attr}" == "value"` and `"{attr}" != "value"`
 * `'{attr}' == 'value'`
-* `"{attr}" == ""`
 * `{attr} == true` and `{attr} != false`
 * `{attr} < 20` and `{attr} == 0`, where the attribute value is an integer
+
+`"{attr}" == ""` and `"{attr}" != ""` produce the same result when the attribute is set, which is always the case in the census.
 
 The behaviors that change are those that currently depend on Ruby coercions:
 
@@ -720,13 +764,18 @@ A string compared to a number with `==` or `!=` is no longer false by definition
 Ordering values of different types still evaluates to false, so `{missing} < 1` evaluates to false, as in Asciidoctor (but not in Asciidoctor.js).
 
 Empty values::
-Asciidoctor turns an unquoted empty value into `nil`, whether the attribute is unset or set to an empty value.
+Asciidoctor turns an unquoted empty value into `nil`.
 With this decision, an attribute set to an empty value is the empty string, so `{empty-value} == ""` now evaluates to true.
-Two unquoted references to unset attributes are no longer equal, so `{missing} == {other}` now evaluates to false.
-The census found neither case.
 
-Parentheses::
-An unquoted operand that contains a parenthesis is now malformed.
+Unset attributes::
+Asciidoctor resolves a reference to an unset attribute to an empty value (`nil` in an unquoted operand), regardless of `attribute-missing`.
+With this decision, it's left as is.
+`"{missing}" == ""` now evaluates to false, `{missing} == {other}` now evaluates to false, and `{missing} > "a"` now evaluates to true.
+`{missing} == ""`, `{missing} != false`, and `{missing} < 1` keep their result.
+The census found none of the cases that change.
+
+Reserved characters::
+An unquoted operand that contains `&`, `|`, `(`, or `)` is now malformed.
 The census found none.
 
 Malformed expressions::
@@ -766,15 +815,26 @@ For example, `{missing} < 1` evaluated to true because the empty string is order
 === Treat an empty value as zero
 
 Some languages convert an empty value to `0` (e.g., `Number('')` in JavaScript).
-That would bring back the case above, since `{missing} < 1` would compare `0` and `1`.
-It would also make `{optioncount} == 0` true when `optioncount` isn't set, treating "`unknown`" as "`zero`".
+That would bring back the case above, since `{empty-value} < 1` would compare `0` and `1`.
+It would also make `{optioncount} == 0` true when `optioncount` is set to an empty value, treating "`empty`" as "`zero`".
 
-=== Resolve an unset attribute to an empty value in every operand
+=== Resolve an unset attribute to an empty value
 
-An earlier draft of this decision resolved a reference to an unset attribute to an empty value, whether the operand is quoted or not.
-This is the simplest rule to state, but `{missing} == ""` would then be true both when `missing` is unset and when it's set to an empty value.
-Reviewers found it surprising that an unset attribute matches something.
-Distinguishing quoted and unquoted operands keeps the `"{attr}" == ""` idiom, and gives quoting a clear meaning.
+Asciidoctor and an earlier draft of this decision resolve a reference to an unset attribute to an empty value.
+Then `{missing} == ""` is true both when `missing` is unset and when it's set to an empty value, and reviewers found it surprising that an unset attribute matches something.
+The census shows that `"{attr}" == ""` is rare, and that the attribute is always set when it's used, so the intent is to check whether the value is empty.
+
+=== Give an unset attribute in an unquoted operand no value
+
+Another draft of this decision resolved a reference to an unset attribute to an empty value in a quoted operand, and gave an unquoted operand no value, which is not equal to anything and cannot be ordered.
+This avoids the arbitrary result of `{missing} > "a"`, but it adds a third kind of value that authors have to understand, and quoting would change the meaning of an unset attribute.
+Leaving the reference as is gives the same result for every idiom found in the census, with only two kinds of values.
+
+=== Honor the attribute-missing attribute
+
+The value of `attribute-missing` could decide how a reference to an unset attribute is resolved in an expression.
+The result of a conditional would then depend on a setting that governs rendering, and some values don't have a meaning in an expression (e.g., `drop-line`).
+See <<unset-attributes>>.
 
 === Treat an unset attribute as matching anything, or as false
 
@@ -784,9 +844,8 @@ If `{missing}` matches anything, then `{missing} == a` and `{missing} == b` are 
 
 === Make a comparison with an unset attribute always false
 
-An expression that references an unset attribute in an unquoted operand could be considered invalid, so that it always evaluates to false.
+AsciiDoc.py drops an expression that references an unset attribute, so it always evaluates to false.
 That would change the result of the idiom `{attr} != false` when the attribute is unset, from true (in Asciidoctor) to false.
-Considering that an unset attribute is not equal to anything gives the same result for `==` and for ordering, and keeps `!=` consistent with it.
 
 === Resolve attribute references before delimiting the operands
 
@@ -814,3 +873,11 @@ Support for `&&`, `||`, `!`, grouping, and arithmetic has been requested in the 
 AsciiDoc.py supported them because it passed the expression to Python's `eval`, which is the host language approach rejected above.
 It would turn `ifeval` into an expression language, which is not the intent.
 Combining conditions remains possible using the existing directives (see <<combining-conditions>>).
+The characters `&`, `|`, `(`, and `)` are reserved, so that logical operators and grouping can still be added later without changing the result of existing documents (see <<reserved-syntax>>).
+
+=== Reserve words for logical operators
+
+Words such as `AND` and `OR` could be reserved instead of characters.
+That would require defining whether the match is case sensitive, whether it applies to whole words only (and what separates words in an unquoted value), and whether a value such as `Tom and Jerry` is still allowed.
+Authors would have to remember a list of forbidden words, and a value that differs slightly from one that works could be malformed.
+Reserving characters extends the existing rule instead: a value that contains an operator character must be quoted.
