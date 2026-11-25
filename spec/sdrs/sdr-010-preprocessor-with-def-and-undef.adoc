@@ -158,6 +158,10 @@ The `leveloffset` attribute of the include directive is recorded in the provenan
 The parser applies the offset to the section titles in that range.
 The preprocessor no longer injects `:leveloffset:` attribute entries around the included lines.
 
+The offsets of nested includes add up, as they do today.
+A relative offset (e.g., `+1`) is added to the offset in effect at the include directive, while an absolute offset (e.g., `2`) replaces it.
+A `leveloffset` attribute entry written in the content is still an attribute entry for the parser, and the offset recorded in the provenance applies on top of it.
+
 === Provenance
 
 The preprocessor emits, alongside its output, a mapping from each output line to its source file and line, including inside a `lines` or `tags` selection.
@@ -296,9 +300,24 @@ To keep the directive as text in a comment, escape it.
 \include::chapter.adoc[leveloffset=+1]
 ----
 
-Asciidoctor:: The preprocessor surrounds the included lines with `:leveloffset: +1` and `:leveloffset!:` attribute entries.
+Asciidoctor:: The preprocessor adds `:leveloffset: +1` and an empty line before the included lines.
+After them, it adds an empty line and an attribute entry that restores the previous value (or `:leveloffset!:` when there was none).
 With this decision:: The output lines are the lines of [.path]_chapter.adoc_, and the provenance records the level offset for them.
 The section titles get the same levels as in Asciidoctor.
+
+==== An include with a level offset in a paragraph
+
+[,asciidoc]
+----
+before
+\include::part.adoc[leveloffset=+1]
+after
+----
+
+When [.path]_part.adoc_ contains a single line of text:
+
+Asciidoctor:: The injected empty lines split the text into three paragraphs.
+With this decision:: Nothing is injected, so the three lines form a single paragraph, as they do without the `leveloffset` attribute.
 
 === TCK test cases
 
@@ -366,8 +385,9 @@ Asciidoctor can evaluate a directive before an attribute entry written above it,
 That case no longer exists, since directives don't depend on attribute entries.
 
 Level offset::
-Asciidoctor injects `:leveloffset:` attribute entries around the included lines, even inside a listing block, where they're displayed.
+Asciidoctor injects `:leveloffset:` attribute entries and empty lines around the included lines, even inside a listing block, where they're displayed.
 With this decision, the level offset is carried by the provenance, and nothing is injected.
+The section levels are the same, but an include with a level offset no longer splits the paragraph or the list it's in.
 
 === Measured on real-world documents
 
@@ -397,7 +417,7 @@ An attribute counts as defined in the documents if an attribute entry defines it
 |Directive on the same line as a table cell separator
 |47 files, in 1 repository
 
-|Include directives with a `leveloffset` attribute (same result)
+|Include directives with a `leveloffset` attribute (same section levels)
 |36,278
 
 |Lines that start with `def::` or `undef::` today
