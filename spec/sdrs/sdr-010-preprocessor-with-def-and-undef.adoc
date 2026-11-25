@@ -71,8 +71,7 @@ The preprocessor is a pure function of the source files and the attributes passe
 An implementation may still run it lazily, one line at a time, fused with the parser.
 The result is the same.
 
-Attribute entries remain visible to the preprocessor in 1.0 through a compatibility profile, defined in a separate SDR.
-That profile is deprecated and will be removed in a later version (see <<migration>>).
+How existing documents that rely on attribute entries in directives are migrated is a separate decision (see <<migration>>).
 
 == Decision summary
 
@@ -220,8 +219,7 @@ This is for cloud only.
 
 Asciidoctor:: The paragraph is kept.
 With this decision:: The paragraph is excluded, since the preprocessor doesn't see the attribute entry.
-It's kept with the compatibility profile, which reports that the directive depends on an attribute entry.
-Replacing `:cloud:` with `def::cloud[]` keeps it without the profile.
+Replacing `:cloud:` with `def::cloud[]` keeps it.
 
 ==== An include target defined with def
 
@@ -341,7 +339,6 @@ This decision deviates from the documentation on these points:
 Attribute entries::
 The documentation lets directives reference attributes defined by attribute entries in the document.
 With this decision, they only see the attributes defined with `def` or passed through the processor interface.
-The compatibility profile preserves the current behavior in 1.0.
 
 Header attributes::
 The attributes set by the document header (`doctitle`, `author`, `revnumber`, the `doctype-*` attributes derived from `:doctype:`, etc.) are not visible to directives.
@@ -409,10 +406,8 @@ The migration is mechanical, since an attribute entry consulted by a directive b
 [#migration]
 === Migration
 
-* In 1.0, a separate SDR defines a compatibility profile, in which the preprocessor also recognizes attribute entries in stream order, with a restricted list of block boundaries.
-An implementation that supports the profile reports each directive that depends on an attribute entry, so writers know what to migrate.
-The profile is deprecated, and will be removed in a later version.
-* Asciidoctor can support `def` and `undef` early, so writers can migrate before switching to an implementation that doesn't support the profile.
+This SDR doesn't decide how existing documents are migrated.
+That's a separate decision, which could include a transition period in which the preprocessor also recognizes attribute entries (see <<track-attribute-entries>>), diagnostics that report each directive that depends on an attribute entry, and early support for `def` and `undef` in Asciidoctor.
 
 == Rejected alternatives
 
@@ -421,12 +416,13 @@ The profile is deprecated, and will be removed in a later version.
 The evaluation of a directive depends on how far ahead the parser reads, so the specification would have to describe the order in which the parser consumes lines in every context.
 It also requires a parser that can modify its input ahead of the cursor and backtrack.
 
+[#track-attribute-entries]
 === Track attribute entries in an independent preprocessor
 
 An independent preprocessor can track attribute entries in stream order, provided it recognizes block boundaries coarsely.
 The proof of concept shows it works, and it matches AsciiDoc.py.
-It keeps the preprocessor coupled to the document syntax, though.
-It's kept as the compatibility profile for 1.0, not as the target model.
+It keeps the preprocessor coupled to the document syntax, though, so it's not the target model.
+Whether it's used during a transition period is part of the migration decision.
 
 === Use the ! idiom instead of undef
 
