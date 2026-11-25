@@ -344,6 +344,10 @@ With this decision, they only see the attributes defined with `def` or passed th
 Header attributes::
 The attributes set by the document header (`doctitle`, `author`, `revnumber`, the `doctype-*` attributes derived from `:doctype:`, etc.) are not visible to directives.
 They can be passed through the processor interface or defined with `def`.
++
+For the doctype, the result isn't only a missing attribute.
+The `doctype-*` attribute in the preprocessor state comes from the doctype passed through the processor interface, which is `article` by default.
+In a document that sets `:doctype: book` in its header, `ifdef::doctype-book[]` is false and `ifdef::doctype-article[]` is true, unless `doctype=book` is also passed through the processor interface.
 
 Directive after a table cell separator::
 The documentation allows a directive on the same line as the separator of an AsciiDoc table cell, while recommending to put it on the next line.
