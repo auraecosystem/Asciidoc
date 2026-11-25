@@ -219,7 +219,7 @@ It doesn't depend on any other line.
 
 [,asciidoc]
 ----
-def::cloud[]
+\def::cloud[]
 
 \ifdef::cloud[]
 This is for cloud only.
@@ -247,7 +247,7 @@ Replacing `:cloud:` with `def::cloud[]` keeps it.
 
 [,asciidoc]
 ----
-def::sourcedir[src/main/java]
+\def::sourcedir[src/main/java]
 
 [,java]
 ------
@@ -262,7 +262,7 @@ Result:: The tagged region of [.path]_src/main/java/Hello.java_ is included in t
 [,asciidoc]
 ----
 ====
-def::flag[]
+\def::flag[]
 
 \ifdef::flag[IN-EXAMPLE]
 ====
@@ -274,7 +274,7 @@ Result:: `IN-EXAMPLE` is kept, whatever the surrounding block structure.
 
 [,asciidoc]
 ----
-def::edition[pro]
+\def::edition[pro]
 
 The edition is {edition}.
 ----
@@ -288,7 +288,7 @@ Given the attribute `edition=community` passed through the API:
 
 [,asciidoc]
 ----
-def::edition[pro]
+\def::edition[pro]
 
 \ifeval::["{edition}" == "pro"]
 Pro only.
