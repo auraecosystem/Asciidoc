@@ -169,8 +169,18 @@ Diagnostics from any stage must report source locations through this mapping.
 
 === Diagnostics
 
-A conditional that's still open at the end of the document is reported, and the lines that follow it are excluded if its branch is not taken.
-A conditional that's opened in an include file and still open at the end of that file should be reported.
+The following cases are reported, and processing continues.
+
+* A conditional that's still open at the end of the document.
+The lines that follow it are excluded if its branch is not taken.
+* A conditional that's opened in an include file and still open at the end of that file.
+It stays open in the including file, as it does today.
+* An `endif` without an open conditional.
+It produces no output line.
+* A line that starts like a directive (`def::`, `undef::`, `ifdef::`, `ifndef::`, `ifeval::`, `endif::`, or `include::`) but doesn't match the grammar, such as `ifdef::[]`.
+It's output as is.
+
+A `def` or `undef` that names a locked attribute is not reported, in the same way that an attribute passed through the processor interface silently overrides an attribute entry today.
 
 === Grammar
 
