@@ -126,6 +126,7 @@ The lines of any other file are not.
 
 A directive must start at the beginning of a line.
 A directive on the same line as the separator of a table cell (`a|include::partial.adoc[]`) is not recognized.
+For the same reason, a directive in a line comment (`// include::partial.adoc[]`) is not recognized, so commenting out a directive line keeps working.
 
 === Output lines
 
@@ -390,8 +391,9 @@ With this decision, the directive must start a line.
 Besides the points above, this decision deviates from Asciidoctor on these points:
 
 Comment blocks::
-Asciidoctor doesn't process directives inside a comment block.
-With this decision, it does, as AsciiDoc.py already does.
+Asciidoctor doesn't process directives inside a comment block, because its parser recognizes the comment block before the directives in it are read.
+With this decision, they're processed, as AsciiDoc.py already does.
+How comments are recognized, and whether they appear in the ASG, is left to a separate SDR.
 
 Evaluation order::
 Asciidoctor can evaluate a directive before an attribute entry written above it, when both are in a compound block.
