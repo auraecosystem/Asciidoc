@@ -124,6 +124,34 @@ The lines of any other file are not.
 A directive must start at the beginning of a line.
 A directive on the same line as the separator of a table cell (`a|include::partial.adoc[]`) is not recognized.
 
+=== Output lines
+
+A directive line never reaches the parser, and it doesn't leave an empty line in its place.
+
+* A `def`, `undef`, `ifdef`, `ifndef`, `ifeval`, or `endif` line produces no output line.
+* The lines of a conditional branch that's not taken produce no output line.
+* The single-line form of a conditional produces its text as one output line when the condition is true, and nothing otherwise.
+* An include directive is replaced by the lines of the included file, after they're preprocessed when the file is an AsciiDoc file.
+* An escaped directive produces the line without its leading backslash.
+* Any other line is output as is.
+
+For instance, the parser sees no empty line where the directives of the following document header were:
+
+[,asciidoc]
+----
+= Document Title
+:source-language: ruby
+\ifndef::env-github[:icons: font]
+\ifdef::env-github[]
+:note-caption: :paperclip:
+\endif::[]
+:toc:
+----
+
+Without `env-github`, the parser receives the document title followed by the `source-language`, `icons`, and `toc` attribute entries.
+With `env-github`, it receives the document title followed by the `source-language`, `note-caption`, and `toc` attribute entries.
+In both cases, the line numbers reported by the parser come from the provenance mapping, so they point at the source lines.
+
 === Level offset
 
 The `leveloffset` attribute of the include directive is recorded in the provenance mapping, for the range of lines that come from the include file.
