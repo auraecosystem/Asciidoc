@@ -81,6 +81,7 @@ The preprocessor attribute state maps attribute names to values, with a _locked_
 
 * It's initialized from the attributes passed through the processor interface, including the intrinsic attributes every processor must provide (`backend-*`, `basebackend-*`, `doctype-*`, `safe-mode-*`, etc.).
 An attribute passed without the soft-set modifier is locked.
+That includes an attribute passed as unset (e.g., `name!`), which stays unset.
 * `def::name[value]` sets `name` to `value`.
 * `undef::name[]` unsets `name`.
 * A `def` or `undef` naming a locked attribute doesn't change the state.
@@ -108,7 +109,7 @@ A directive is recognized at the start of any line, including inside a verbatim 
 To show a directive as text, escape it with a backslash (e.g., `\ifdef::cloud[]`).
 The backslash is removed and the line is emitted as is.
 
-The conditional directives keep their current behavior.
+The conditional directives keep their current syntax and semantics, except that they only consult the preprocessor attribute state.
 
 * `ifdef` and `ifndef` accept several attribute names separated by `,` (any) or `+` (all).
 * The single-line form (`ifdef::cloud[text]`) replaces the directive with its text when the condition is true.
