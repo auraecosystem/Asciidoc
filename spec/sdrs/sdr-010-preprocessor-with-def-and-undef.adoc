@@ -423,7 +423,7 @@ An attribute counts as defined in the documents if an attribute entry defines it
 |Of which consult an attribute defined by an attribute entry in the documents
 |14,468 (35%), in 3,202 files and 55 of 92 repositories
 
-|Of which consult an attribute never defined in a document header or in a file that only contains attribute entries
+|Of which consult an attribute only defined in the body (never in a document header nor in a file that only contains attribute entries)
 |8,943, in 2,194 files and 39 repositories
 
 |Conditionals on an attribute derived from the header (e.g., `ifdef::doctype-manpage[]`)
@@ -441,6 +441,8 @@ An attribute counts as defined in the documents if an attribute entry defines it
 |Lines that start with `def::` or `undef::` today
 |0
 |===
+
+The other 27,186 directives that consult an attribute (65%) consult an attribute passed through the processor interface, an intrinsic attribute, or an attribute that's never defined, so they behave as before.
 
 The attribute entries consulted by directives are the main incompatibility.
 They're common, and the attributes redefined in the body (e.g., `sourcedir`, `includesdir`, or the `context` attribute of modular documentation) are the most frequent.
