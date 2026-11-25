@@ -114,7 +114,9 @@ The backslash is removed and the line is emitted as is.
 
 The conditional directives keep their current syntax and semantics, except that they only consult the preprocessor attribute state.
 
-* `ifdef` and `ifndef` accept several attribute names separated by `,` (any) or `+` (all).
+* `ifdef` and `ifndef` accept several attribute names separated either by `,` (any) or by `+` (all), but not both.
+A line that mixes them, such as `ifdef::a,b+c[]`, doesn't match the grammar and is reported as a malformed directive.
+Asciidoctor splits such a line on the first separator it finds, so `b+c` is looked up as a single attribute name, which never matches.
 * The single-line form (`ifdef::cloud[text]`) replaces the directive with its text when the condition is true.
 * The `ifeval` expression follows SDR-9.
 * `endif` closes the innermost open conditional.
@@ -199,7 +201,7 @@ escaped     = '\' directive
 directive   = def / undef / conditional / endif / include
 def         = 'def::' name:name '[' value:$(!(']' EOL) .)* ']' EOL
 undef       = 'undef::' name:name '[]' EOL
-conditional = ('ifdef' / 'ifndef') '::' names:$(name ([,+] name)*) '[' text:$(!(']' EOL) .)* ']' EOL
+conditional = ('ifdef' / 'ifndef') '::' names:$(name (',' name)+ / name ('+' name)*) '[' text:$(!(']' EOL) .)* ']' EOL
             / 'ifeval::[' expression:$(!(']' EOL) .)+ ']' EOL
 endif       = 'endif::[]' EOL
 include     = 'include::' target:$([^\[ \t] [^\[]*) '[' attrlist:$(!(']' EOL) .)* ']' EOL
