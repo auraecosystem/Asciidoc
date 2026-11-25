@@ -118,7 +118,8 @@ The conditional directives keep their current syntax and semantics, except that 
 * The single-line form (`ifdef::cloud[text]`) replaces the directive with its text when the condition is true.
 * The `ifeval` expression follows SDR-9.
 * `endif` closes the innermost open conditional.
-It has no target, since the target on `endif` is removed from the language (see the Removed syntax appendix of the specification outline).
+The grammar below follows the specification outline, which lists the target on `endif` as removed syntax (see the Removed syntax appendix).
+Since `endif::name[]` is still widely used, whether it's accepted and how documents are migrated is a separate decision, which this SDR will follow.
 
 The include directive keeps its current attributes (`lines`, `tag`/`tags`, `indent`, `opts=optional`, etc.) and its current behavior for safe modes, URIs, and `max-include-depth`.
 The lines of an included AsciiDoc file are preprocessed.
