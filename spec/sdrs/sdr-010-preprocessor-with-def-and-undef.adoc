@@ -90,7 +90,10 @@ The state is updated in stream order.
 A `def` applies to every line that follows it, including the lines of an include file, and the lines that follow the include directive in the including file.
 A `def` or `undef` in a conditional branch that's not taken has no effect, like any other line of that branch.
 
-This state, and no other, is consulted to evaluate `ifdef`, `ifndef`, and `ifeval`, and to resolve the attribute references in a directive line (the value of a `def`, the include target and its attrlist).
+This state, and no other, is consulted to evaluate `ifdef`, `ifndef`, and `ifeval`, and to resolve the attribute references in a directive line (the value of a `def`, the `ifeval` expression, the include target and its attrlist).
+
+As in SDR-9, a reference to an attribute that's not in the state is left as is, and the `attribute-missing` attribute has no effect on directives.
+For instance, `include::{missing}/intro.adoc[]` looks for a file named [.path]_{missing}/intro.adoc_, which is reported if it doesn't exist.
 
 === The def and undef directives
 
