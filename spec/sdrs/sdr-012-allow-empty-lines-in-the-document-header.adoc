@@ -107,17 +107,23 @@ In terms of existing behavior, Asciidoctor doesn't offer one in a document witho
 The header is recognized on the line stream produced by the preprocessor (SDR-10).
 Preprocessor directives in the header, such as `include` or `ifdef`, have already been replaced by their outcome when the header is recognized.
 
-The rule can be expressed with a PEG (SDR-4).
-Here's an excerpt, where `eol` matches a line feed or the end of the input:
+The rule can be expressed using the Peggy dialect of PEG selected in SDR-4.
+Here's an excerpt:
 
 [,peg]
 ----
-header         <- (header_line / title_metadata)* empty_line* title_lines header_line*
-                / header_line+
-title_metadata <- empty_line* (block_anchor / block_attribute_line) eol
-title_lines    <- document_title eol (author_line eol (revision_line eol)?)?
-header_line    <- empty_line* (attribute_entry / comment_line / comment_block) eol
+header         = (header_line / title_metadata)* empty_line* title_lines header_line*
+               / header_line+
+title_metadata = empty_line* (block_anchor / block_attribute_line) eol
+title_lines    = document_title eol (author_line eol (revision_line eol)?)?
+header_line    = empty_line* (attribute_entry / comment_line / comment_block) eol
+empty_line     = [ \t]* '\n'
+eol            = '\n' / !.
 ----
+
+NOTE: SDR-10 (which also uses the Peggy dialect), classifies a single line at a time, whereas this grammar spans several lines, so `eol` consumes a line feed, or matches the end of the input on the last line.
+`empty_line` requires a line feed: if it ended with `eol`, `empty_line*` would loop forever at the end of the input.
+So, please don't take `eol` here to mean the same as `EOL` in SDR-10 (they do not mean the same).
 
 The `empty_line*` prefix of `header_line` and `title_metadata` consumes a run of empty lines only when a header line follows it.
 Otherwise, the parser backtracks to the start of the run, and the body starts after it.
