@@ -43,7 +43,7 @@ When this is done __after__ the title, that ends the header partway through the 
 
 Only `description` is captured as a header attribute.
 The other entries become body attribute entries.
-Attributes that only take effect in the header, such as `doctype`, `toc`, and `source-highlighter`, are ignored, while `sectnums` and `icons` still work.
+Attributes that only take effect in the header, such as `doctype`, `toc`, `icons`, and `source-highlighter`, are ignored, while `sectnums` still works.
 With Asciidoctor (=2.0.26), the document stays an `article` with no table of contents.
 Furthermore, nothing warns the writer.
 
@@ -145,7 +145,7 @@ Title metadata lines don't change the attribute state, so the preprocessor doesn
 This is the example from <<Context>>.
 
 * **Before**: the header contains `description`.
-The other entries are body attribute entries, so `doctype`, `toc`, and `source-highlighter` have no effect.
+The other entries are body attribute entries, so `doctype`, `toc`, `icons`, and `source-highlighter` have no effect.
 * **After**: every entry is a header entry.
 
 ==== An empty line directly below the title
@@ -317,7 +317,7 @@ Attribute entries and comments that follow an empty line, before any other conte
 +
 * Attributes that only take effect in the header, such as `doctype`, `toc`, and `source-highlighter`, now take effect.
 That's the result the writer intended in the grouped case.
-* Attributes that take effect anywhere, such as `sectnums` and `icons`, behave as before.
+* Attributes that take effect anywhere, such as `sectnums`, behave as before.
 The difference only shows where the header attributes are read: document metadata in the output (such as `description` and `keywords`), and APIs that read the header.
 * An empty line after the header no longer lets a writer set a body attribute before the first block.
 
