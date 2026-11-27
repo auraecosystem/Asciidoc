@@ -49,7 +49,7 @@ Furthermore, nothing warns the writer.
 
 IMPORTANT: This is one of the most common mistakes in AsciiDoc.
 
-It's hard to diagnose because the failure is silent and partial.
+It's hard to diagnose because the failure is silent and partial.footnote:[We're leaving any kind of study about what to warn about and how to warn users out of this SDR.]
 
 To sort all of the issues mentioned above, the specification needs to answer two questions:
 
@@ -327,15 +327,78 @@ Under this decision, it's a paragraph, as the language documentation implies.
 
 === Measured on real-world documents
 
-// TODO: replace with the census results before the review window closes.
-I'd love to measure a few bits with the https://github.com/ggrossetie/asciidoc-census[asciidoc-census].
+I ran a new `header-empty-lines` study of the https://github.com/ggrossetie/asciidoc-census[asciidoc-census] (currently in a https://github.com/ggrossetie/asciidoc-census/pull/4[PR]).
 
-Namely, I think the following are useful to collate data on:
+The study follows the header parsing of Asciidoctor 2.0.26 (`Parser.parse_document_header` and `Parser.parse_header_metadata`).
 
-* documents where, after the title, an empty line is followed by an attribute entry or comment before any other content
-* how many of those set an attribute that only takes effect in the header
-* documents where an attribute entry sits between the title and an author-like line
-* documents without a title where an attribute entry sits between the first block's metadata and the block
+[cols="3,1,1"]
+|===
+|Case |Files |Repositories
+
+|After the title, an empty line followed by attribute entries before any other content
+|1,850
+|56
+
+|... of which set an attribute that only takes effect in the header
+|632
+|29
+
+|After the title, an empty line followed by an include of a file that starts with attribute entries
+|347
+|12
+
+|After the title, an empty line followed by comments only (no effect)
+|256
+|45
+
+|An attribute entry or comment between the title and an author-like line
+|51
+|16
+
+|... of which the author-like line is body content
+|45
+|12
+
+|Without a title, an attribute entry after the first block's metadata
+|16
+|5
+
+|... of which the document doesn't get its title from an include
+|2
+|2
+|===
+
+Attribute entries after an empty line below the title::
+This is the silent failure from <<Context>>.
+The attributes that only take effect in the header are most often `toc`, `toclevels`, `description`, `icons`, `source-highlighter`, and Antora's `page-*` attributes.
+For example, OpenNMS and Couchbase pages set `:description:` and `:keywords:` this way, and WildFly sets `:author:`, `:icons:`, and `:source-highlighter:`.
+In 214 more of the 1,850 files, all OpenShift assemblies, these attributes come from a shared attributes file included after the empty line: it sets `:toc: macro`, so their `toc::[]` right now renders nothing I think.
+All of these take effect under this SDR.
++
+Includes of a file that starts with content, such as a chapter, end the header under this SDR as well (258 files, 35 repositories).
+The 347 files that include attribute entries are mostly Red Hat modular docs metadata (`_mod-docs-content-type`, `context`), which takes effect anywhere.
+
+An attribute entry or comment between the title and an author-like line::
+In 45 of the 51 files, the line Asciidoctor reads as the author line isn't an author line at all: a paragraph, a section title, a block anchor, a block attribute line, or a `toc::[]` macro (which silently disappears).
+
+This SDR fixes them.
+Only 6 files, in 5 repositories, have an actual author line there, which becomes a paragraph.
+4 more files (3 repositories) have attribute entries or comments between the author line and the line Asciidoctor reads as the revision line, and that line is body content in all of them.
+**This may very well be the most contentious point of this SDR!**
+I'd argue we could be lenient and allow for example comments between title and the authors line or we could simply bite the bullet and be strict on this point.
+A perfect example of a breaking change this SDR introduces can be seen https://github.com/KhronosGroup/Vulkan-Docs/blob/d4e43a045c9aaaaee930bf6d0ca404a3ee389ba8/vkspec.adoc?plain=1#L35[here] in the Vulkan docs.
+
+Attribute entries after block metadata without a title::
+In 14 of the 16 files, an include right after the attribute entries provides the document title, so the block metadata is title metadata, and nothing changes.
+The other 2 are partials, and only set attributes that take effect anywhere.
+
+Empty lines above the title::
+17,123 files in 53 repositories have an empty line between header lines above the title, and 2,672 files in 18 repositories separate the title metadata from the title.
+Asciidoctor already ignores those empty lines, and this SDR keeps it that way.
+
+The study treats preprocessor conditionals as enabled, and 129 include directives (17 repositories) couldn't be resolved.
+The attributes that only take effect in the header come from the Document Attributes Reference, plus Antora's `page-*` attributes.
+That list slightly overcounts: for example, `experimental` also works in the body.
 
 == Rejected alternatives
 
