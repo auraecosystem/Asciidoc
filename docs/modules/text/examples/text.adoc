@@ -208,7 +208,7 @@ Mark my words, #automation is essential#.
 // end::highlight[]
 
 // tag::highlight-html[]
-<mark>mark element</mark>
+Mark my words, <mark>automation is essential</mark>.
 // end::highlight-html[]
 
 // tag::text-span[]
