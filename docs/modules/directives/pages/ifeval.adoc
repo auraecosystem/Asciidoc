@@ -34,8 +34,8 @@ If you're mixing `ifeval` directives with `ifdef` or `ifndef` directives, you sh
 
 == Anatomy
 
-The expression of an `ifeval` directive consists of a left-hand value and a right-hand value with an operator in between.
-It's customary to include a single space on either side of the operator.
+The expression of an `ifeval` directive is a single comparison: a left-hand value and a right-hand value with an operator in between.
+It's customary to include a single space on either side of the operator, but the spaces are optional.
 
 .ifeval expression examples
 ----
