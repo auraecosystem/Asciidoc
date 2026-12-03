@@ -57,6 +57,10 @@ It's customary to include a single space on either side of the operator, but the
 \endif::[]
 ----
 
+The `ifeval` directive does not have a target.
+An expression contains exactly one operator.
+Logical operators (such as `&&` and `||`), grouping, and arithmetic (such as `+` and `-`) are not supported.
+
 == Values
 
 Each expression value can reference the name of zero or more AsciiDoc attributes using the attribute reference syntax (for example, `+{backend}+`).
