@@ -23,7 +23,7 @@ conditional content
 
 You can only terminate the previous `ifeval` directive using an anonymous `endif::[]` directive, as shown here:
 
-.Valid ineval terminator
+.Valid ifeval terminator
 ----
 \ifeval::[<condition>]
 conditional content
