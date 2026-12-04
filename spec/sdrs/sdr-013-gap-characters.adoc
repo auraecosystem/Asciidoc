@@ -58,7 +58,7 @@ In the following table, `<nbsp>` stands for U+00A0, `<tab>` for U+0009, and `<lf
 |text
 |strong
 
-|`+*<tab>bold*+`
+|`+a *<tab>bold* b+`
 |text
 |text
 |strong
@@ -176,20 +176,40 @@ The following conventions tell which term to expect.
 Horizontal gap characters::
 Used when the syntax separates or trims things within a line.
 This covers the gap after a block marker (list marker, section marker, attribute entry name, admonition label, description list marker), the indentation of a line, the gaps around the separators of an attribute list, and the gaps at the boundaries of a table cell.
+At the boundaries of a table cell, the line endings are removed as well.
 
 Gap characters::
 Used when the inline syntax tests a boundary.
 The content of a constrained span must not start or end with a gap character.
 The content of a subscript or a superscript must not contain a gap character.
 The target of a macro must not start or end with a gap character.
+The target of a link macro and a bare URL must not contain a gap character at all.
 
 Space::
 Used when a rule names the space.
 The hard line break (a space followed by a plus at the end of a line) and the separator between role names (see SDR-2) are two examples.
 A tab can't be used in place of the space in these rules.
 
-Where horizontal gap characters separate or surround something, a run of them is equivalent to a single one.
+Where a rule separates or surrounds something with horizontal gap characters or with spaces, a run of them is equivalent to a single one.
 For example, two role names separated by three spaces are still two role names.
+
+=== How SDR-2 is read
+
+SDR-2 uses "`space`" for two different sets, since it was written before these terms existed.
+This SDR reads it as follows.
+
+Horizontal gap characters::
+* the characters that the attrlist must not begin or end with
+* the characters that surround the comma between two entries
+* the characters that surround the equals sign of a named attribute
+* the characters that separate a quoted value from the entry that follows
+* the characters that are removed at the boundaries of a value that isn't quoted
+
+Space::
+* the character that the shorthand text may not contain
+* the character on which the value of the `role` attribute and the value of the `options` attribute are split
+
+The first list matches the language documentation, which names the "`space or tab characters`" of an attribute list.
 
 === Lines
 
@@ -228,7 +248,7 @@ list_marker = horizontal_gap* ('*'+ / '-') horizontal_gap+
 constrained_strong = '*' !gap strong_content '*' !alpha_d
 
 // a subscript doesn't contain a gap character
-subscript = '~' $not_gap+ '~'
+subscript = '~' $(!'~' not_gap)+ '~'
 
 // the hard line break names the space
 hard_line_break = space '+' &eol
@@ -380,13 +400,20 @@ This SDR states that these are the horizontal gap characters.
 
 === Compared to Asciidoctor
 
-The decision keeps the behavior of Asciidoctor (Ruby), with three deviations.
+The decision keeps the behavior of Asciidoctor (Ruby), with four deviations.
 
 Form feed and vertical tab::
-In Ruby, `\s` and `rstrip` treat the form feed and the vertical tab as spaces.
+In Ruby, `\s`, `strip`, and `rstrip` treat the form feed and the vertical tab as spaces.
 They become regular characters.
+Asciidoctor removes them at the end of a line and at the boundaries of a table cell, and this SDR keeps them.
 A line that only contains a form feed is no longer an empty line, which affects 2 repositories of the corpus.
 Since the form feed is invisible, the author can't see why two blocks are joined, which is why a processor may warn about it.
+
+Carriage return outside a line ending::
+Asciidoctor removes every carriage return at the end of a line, since it uses `rstrip`.
+A line that only contains a carriage return before its line ending is an empty line in Asciidoctor.
+With this SDR, only the carriage return that directly precedes the line feed is part of the line ending.
+Any other carriage return stays in the line, and it makes the line a line that isn't empty.
 
 Role names separated by a tab::
 Asciidoctor writes the value of the `role` attribute to the output as is, but its API splits the value on a tab as well as on a space.
@@ -417,6 +444,7 @@ Each file is read once, the line endings are removed, and each line is tested ag
 * A form feed alone on a line stops acting as an empty line (2 repositories).
 * No role value of the corpus contains a tab or repeated spaces.
 * No line of the corpus ends with a tab followed by a plus.
+* The corpus hasn't been measured for a form feed at the end of a line or at the boundary of a table cell, nor for a carriage return outside a line ending.
 
 == Rejected alternatives
 
