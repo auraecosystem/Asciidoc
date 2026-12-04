@@ -1,0 +1,454 @@
+= SDR-13: Define Gap Characters as a Closed Set
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/78[asciidoc-lang#78]
+* https://github.com/asciidoctor/asciidoctor.js/issues/1688[asciidoctor.js#1688]
+
+== Context
+
+Many rules of the AsciiDoc syntax depend on spacing.
+A list marker must be followed by a space, a constrained span must not start with one, a subscript must not contain one, and a line that only contains spaces is empty.
+None of these rules says which characters count.
+
+The language documentation uses "`space`", "`space or tab`", and "`space-like character`" without defining them.
+The specification outline defines a space character as "`a space, tab, or line ending`" and leaves the precise list as an open question.
+The existing SDRs and the draft grammar use "`space`" without stating whether it means U+0020 only.
+
+In the absence of a definition, each implementation inherits the one of its host language or regular expression engine.
+Asciidoctor mixes four definitions within the same code base.
+
+[cols="1,3,2"]
+|===
+|Pattern |Characters matched in Ruby |Used for
+
+|`+\s+`
+|space, tab, line feed, carriage return, form feed, vertical tab
+|constrained spans, subscript and superscript, macro targets, the end of a bare URL
+
+|`+[ \t]+`
+|space, tab
+|block markers, indentation, attribute lists, attribute entries
+
+|`+\p{Blank}+`
+|tab and every Unicode space separator, such as the no-break space
+|the character that precedes a bare URL
+
+|a literal space
+|space
+|hard line break, author line, revision line
+|===
+
+In JavaScript, `\s` also matches U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, and U+FEFF.
+Asciidoctor.js therefore disagrees with Asciidoctor as soon as one of these characters touches a syntax boundary.
+The grammars of the AsciiDoc parsing lab define `space` as U+0020, which gives a third answer.
+In the following table, `<nbsp>` stands for U+00A0, `<tab>` for U+0009, and `<lf>` for U+000A.
+
+[cols="3,2,2,2"]
+|===
+|Source |Asciidoctor 2.0.26 |Asciidoctor.js 4.3.0 |Parsing lab
+
+|`+Test~a1<nbsp>a2~+`
+|subscript
+|text
+|not implemented
+
+|`+*<nbsp>bold*+`
+|strong
+|text
+|strong
+
+|`+*<tab>bold*+`
+|text
+|text
+|strong
+
+|`+*<lf>bold*+`
+|text
+|text
+|strong
+
+|`+*<tab>item+`
+|list
+|list
+|paragraph
+
+|A line that only contains a tab
+|empty line
+|empty line
+|paragraph text
+
+|A table cell that only contains U+00A0
+|cell with U+00A0
+|empty cell
+|not implemented
+
+|`+link:a<nbsp>b.html[text]+`
+|link
+|text
+|link
+|===
+
+Out of 62 probes that place a tab or a Unicode space at a syntax boundary, Asciidoctor and Asciidoctor.js disagree on 16.
+Every disagreement involves a character that `+\s+` matches in JavaScript but not in Ruby.
+The two implementations always agree on the tab.
+
+An implementation written in another language can't be compatible with all of them, and the TCK has nothing to test against.
+We need a single definition that doesn't depend on a host language.
+
+=== How these characters are used
+
+The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus contains 155 repositories, 60,394 unique AsciiDoc files, and about 7.2 million lines.
+
+* The tab is part of the language as it's written today.
+Lines indented with a tab appear in 104 repositories (1,971 files).
+A tab directly follows a block marker, such as a list marker, in 13 repositories.
+* The no-break space (U+00A0) appears in 70 repositories (599 files).
+The other Unicode spaces are much less common: U+2009 in 8 repositories, U+202F and U+3000 in 6 each, U+200A in 5.
+* A Unicode space rarely touches the syntax.
+It changes how a span is recognized, depending on the definition, in 6 repositories (19 lines).
+* A Unicode space is sometimes used on purpose, because it isn't treated as spacing.
+A table cell starts or ends with one in 20 repositories, typically a cell that only contains U+00A0 to keep it from being empty.
+* A line that only contains Unicode spaces appears in 11 repositories (116 lines).
+A line ends with a Unicode space in 23 repositories (393 lines).
+* A form feed (U+000C) is used as a line on its own in 2 repositories.
+The vertical tab only appears in a binary file.
+
+=== Design principles
+
+. *The definition is a list of code points.*
+It never refers to a Unicode property, a locale, or a character class of a regular expression engine, since all of these change from one platform or version to another.
+. *The list is as short as possible.*
+A character is only in the list if documents rely on it.
+. *One term, one meaning.*
+Each term names a fixed set of characters, so that a rule of the specification is unambiguous as soon as it uses the term.
+
+== Accepted decision
+
+AsciiDoc recognizes four *gap characters*: space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D).
+The space and the tab are the *horizontal gap characters*.
+The line feed and the carriage return are the *line ending characters*.
+
+No other character is ever treated as spacing by the syntax.
+Every other character, including the no-break space and all other Unicode spaces, is a regular character.
+
+Each rule of the specification names the set it relies on.
+"`A space`" always means U+0020 and nothing else.
+
+== Decision summary
+
+=== Terms
+
+space:: The character U+0020.
+tab:: The character U+0009.
+horizontal gap character:: A space or a tab.
+line ending character:: A line feed (U+000A) or a carriage return (U+000D).
+line ending:: A line feed, optionally preceded by a carriage return.
+gap character:: A horizontal gap character or a line ending character.
+The gap characters are U+0020, U+0009, U+000A, and U+000D.
+regular character:: Any character that isn't a gap character.
+
+The terms "`whitespace`", "`blank`", "`space-like character`", and "`spacing character`" aren't used in the specification.
+
+=== Regular characters
+
+The following characters are regular characters, like a letter or a punctuation mark.
+
+* The Unicode spaces, such as the no-break space (U+00A0), the narrow no-break space (U+202F), the thin space (U+2009), and the ideographic space (U+3000).
+* The invisible characters, such as the zero-width space (U+200B) and the byte order mark (U+FEFF) when it isn't the first character of the document.
+* The other control characters, such as the form feed (U+000C) and the vertical tab (U+000B).
+
+Therefore, a regular character such as the no-break space:
+
+* can be the first or the last character of a constrained span
+* can be used in a subscript, a superscript, or a macro target
+* is never trimmed from a line, a table cell, or an attribute value
+* makes the line that contains it a line that isn't empty
+* doesn't separate a block marker from its text, or one role from the next
+
+A processor may warn when a line only contains characters that have no visible glyph.
+
+=== Which set a rule uses
+
+A rule of the specification uses one of the terms above, and the term decides which characters apply.
+The following conventions tell which term to expect.
+
+Horizontal gap characters::
+Used when the syntax separates or trims things within a line.
+This covers the gap after a block marker (list marker, section marker, attribute entry name, admonition label, description list marker), the indentation of a line, the gaps around the separators of an attribute list, and the gaps at the boundaries of a table cell.
+
+Gap characters::
+Used when the inline syntax tests a boundary.
+The content of a constrained span must not start or end with a gap character.
+The content of a subscript or a superscript must not contain a gap character.
+The target of a macro must not start or end with a gap character.
+
+Space::
+Used when a rule names the space.
+The hard line break (a space followed by a plus at the end of a line) and the separator between role names (see SDR-2) are two examples.
+A tab can't be used in place of the space in these rules.
+
+Where horizontal gap characters separate or surround something, a run of them is equivalent to a single one.
+For example, two role names separated by three spaces are still two role names.
+
+=== Lines
+
+An empty line is a line that contains no character, or only horizontal gap characters.
+
+The horizontal gap characters at the end of a line aren't significant.
+Whether a processor has to preserve them in specific contexts, such as an include file that isn't AsciiDoc, is outside the scope of this SDR.
+
+A carriage return is expected as part of a line ending.
+A carriage return found anywhere else is a gap character, but it doesn't end the line and it isn't a horizontal gap character.
+
+=== Grammar
+
+The terms map to the following rules, which replace the `space` rule that each grammar defines for itself today.
+
+[,peg]
+----
+space = ' '
+tab = '\t'
+horizontal_gap = [ \t]
+gap = [ \t\n\r]
+not_gap = [^ \t\n\r]
+eol = '\r'? '\n' / !.
+empty_line = horizontal_gap* eol
+----
+
+A rule then states which set it relies on.
+The following excerpts are simplified to show the boundaries only.
+
+[,peg]
+----
+// a tab can follow a block marker
+list_marker = horizontal_gap* ('*'+ / '-') horizontal_gap+
+
+// the content of a constrained span doesn't start or end with a gap character
+constrained_strong = '*' !gap strong_content '*' !alpha_d
+
+// a subscript doesn't contain a gap character
+subscript = '~' $not_gap+ '~'
+
+// the hard line break names the space
+hard_line_break = space '+' &eol
+----
+
+In `constrained_strong`, the `strong_content` rule must not end with a gap character.
+The current draft of the strong span uses `!space` and `space` with `space = ' '`.
+It has to use `gap` at these two boundaries to keep a tab or a line ending from opening or closing a span.
+
+=== Examples
+
+In the following examples, `<nbsp>` stands for U+00A0, `<nnbsp>` for U+202F, `<tab>` for U+0009, and `<ff>` for U+000C.
+
+[cols="3,3,1,1"]
+|===
+|Source |Result |Asciidoctor |Asciidoctor.js
+
+|`+H~2~O+`
+|subscript
+|same
+|same
+
+|`+Test~a1 a2~+`
+|text, since a space is a gap character
+|same
+|same
+
+|`+Test~a1<tab>a2~+`
+|text, since a tab is a gap character
+|same
+|same
+
+|`+Test~a1<nbsp>a2~+`
+|subscript that contains a no-break space
+|same
+|*changes*
+
+|`+a *<nbsp>bold* b+`
+|strong span that starts with a no-break space
+|same
+|*changes*
+
+|`+*Note<nnbsp>*+`
+|strong span that ends with a narrow no-break space
+|same
+|*changes*
+
+|`+a *<tab>bold* b+`
+|text
+|same
+|same
+
+|`+«<nbsp>*mot*<nbsp>»+`
+|strong span between two no-break spaces
+|same
+|same
+
+|`+*<tab>item+`
+|list item
+|same
+|same
+
+|`+*<nbsp>item+`
+|paragraph
+|same
+|same
+
+|`+==<nbsp>Title+`
+|paragraph
+|same
+|same
+
+|A line that only contains `<tab>` between two paragraphs
+|two paragraphs
+|same
+|same
+
+|A line that only contains `<nbsp>` between two paragraphs
+|one paragraph
+|same
+|same
+
+|A line that only contains `<ff>` between two paragraphs
+|one paragraph
+|*changes*
+|*changes*
+
+|`+\|<nbsp>\|b+`
+|first cell contains a no-break space
+|same
+|*changes*
+
+|`+[role="a  b"]+`
+|two roles, `a` and `b`
+|same
+|same
+
+|`+[role="a<nbsp>b"]+`
+|one role
+|same
+|same
+
+|A line that ends with `<tab>` followed by `{plus}`
+|text, no hard line break
+|same
+|same
+|===
+
+=== TCK test cases
+
+The TCK has no test that involves a tab or a Unicode space yet.
+The examples above are the cases to add, one test per row.
+At a minimum, the TCK must cover a no-break space and a tab at each of these locations.
+
+* at the start and at the end of the content of a constrained span
+* inside a subscript and a superscript
+* after a list marker and after a section marker
+* alone on a line between two paragraphs
+* at the boundaries of a table cell
+* between two role names
+
+== Alignment with the specification goals
+
+A specification that can be implemented in any language can't delegate a definition to a host language.
+This SDR replaces an implicit definition, which differs between Ruby, JavaScript, and Unicode versions, with four code points.
+
+It also gives the specification a vocabulary.
+Once the terms are defined, every rule that mentions a space can be read without guessing, and the open question in the outline ("`Precisely, what space characters are permitted?`") is answered.
+
+The definition fits a grammar-based parser.
+Each term is a character class, with no lookup in the Unicode database.
+
+[#backwards-compatibility]
+== Backwards compatibility
+
+=== Compared to the language documentation
+
+The documentation doesn't define which characters are spaces, so this SDR doesn't contradict it.
+
+* The documentation of attribute lists already names the "`space or tab characters`", which are the horizontal gap characters.
+* The documentation of text formatting says that the formatted text must not "`start or end with a space-like character`".
+This SDR replaces "`space-like character`" with "`gap character`".
+* The documentation of subscript and superscript says that the text "`may not contain spaces`" and recommends `+{sp}+`.
+This remains true.
+A no-break space is now an explicit alternative.
+* The documentation of roles says that roles are "`space-separated`", which is the space (U+0020).
+* The page on normalization says that trailing spaces are stripped from each line.
+This SDR states that these are the horizontal gap characters.
+
+=== Compared to Asciidoctor
+
+The decision keeps the behavior of Asciidoctor (Ruby), with three deviations.
+
+Form feed and vertical tab::
+In Ruby, `\s` and `rstrip` treat the form feed and the vertical tab as spaces.
+They become regular characters.
+A line that only contains a form feed is no longer an empty line, which affects 2 repositories of the corpus.
+Since the form feed is invisible, the author can't see why two blocks are joined, which is why a processor may warn about it.
+
+Role names separated by a tab::
+Asciidoctor writes the value of the `role` attribute to the output as is, but its API splits the value on a tab as well as on a space.
+SDR-2 splits the value on spaces, and this SDR reads that as U+0020.
+No role value of the corpus contains a tab.
+
+The character that precedes a bare URL::
+Asciidoctor recognizes a bare URL that follows any Unicode space separator, since it uses `\p{Blank}`.
+This rule isn't about spacing only, since a URL can also follow a parenthesis or a quote.
+It has to be defined with the autolink, and it's outside the scope of this SDR.
+The same applies to the end of a bare URL.
+Asciidoctor extends a bare URL across a no-break space and produces a broken link, which happens in up to 4 repositories of the corpus.
+
+Asciidoctor.js has to replace `\s`, `\S`, and `trim` with explicit character classes.
+This changes its behavior for the Unicode spaces at a syntax boundary, and brings it in line with Asciidoctor.
+
+The grammars of the parsing lab have to accept a tab where they only accept a space today, and a gap character at the boundaries of a span.
+
+=== Measured on real-world documents
+
+The figures come from the asciidoc-census corpus described in <<How these characters are used>>.
+Each file is read once, the line endings are removed, and each line is tested against the patterns of Asciidoctor, compiled once with the Ruby definition of `\s` and once with the JavaScript one.
+
+* Tabs keep their current meaning in all the documents of the corpus.
+* The spans that contain a Unicode space at a boundary keep the result that Asciidoctor gives today (6 repositories, 19 lines).
+* The table cells that start or end with a Unicode space keep their content (20 repositories).
+* The lines that only contain a Unicode space remain lines that aren't empty, as in Asciidoctor (11 repositories, 116 lines).
+* A form feed alone on a line stops acting as an empty line (2 repositories).
+* No role value of the corpus contains a tab or repeated spaces.
+* No line of the corpus ends with a tab followed by a plus.
+
+== Rejected alternatives
+
+=== Treat every Unicode space as a gap character
+
+The Unicode `White_Space` property would make a no-break space behave like a space.
+A line that only contains a no-break space would become an empty line, which is what an author who can't see the difference expects.
+
+It's rejected for three reasons.
+It changes the result that Asciidoctor gives today, and it removes a technique that documents rely on, such as a table cell that only contains a no-break space.
+The set changes with the version of Unicode and with the property that's chosen (`White_Space`, `Zs`, or `Blank`), so two implementations would still disagree.
+Finally, a no-break space isn't a space for the layout, so trimming or collapsing it would alter the content.
+
+=== Only recognize the space
+
+The grammars of the parsing lab define `space` as U+0020.
+It's the shortest definition, but the tab is used for indentation in 104 repositories of the corpus and after a block marker in 13.
+
+=== Use the ASCII whitespace of Ruby
+
+The set would add the form feed and the vertical tab, and match Asciidoctor exactly.
+These two characters aren't used as spacing in AsciiDoc documents, apart from a form feed alone on a line in 2 repositories.
+Two more code points in every rule aren't worth it.
+
+=== Let a tab replace a space in every rule
+
+A single set would be simpler than two.
+It would turn a tab followed by a plus into a hard line break, which neither the documentation nor Asciidoctor does, and it would contradict the rules that already name the space, such as the role names in SDR-2.
+Since these rules are few, keeping the term "`space`" for U+0020 costs less than changing them.
+
+=== Keep the term space character for the whole set
+
+The outline uses "`space character`" for a space, a tab, or a line ending.
+The term is too close to "`space`", and a reader can't tell which one a rule means.
+"`Gap character`" names the function and can't be confused with U+0020.
