@@ -416,8 +416,10 @@ With this SDR, only the carriage return that directly precedes the line feed is 
 Any other carriage return stays in the line, and it makes the line a line that isn't empty.
 
 Role names separated by a tab::
-Asciidoctor writes the value of the `role` attribute to the output as is, but its API splits the value on a tab as well as on a space.
-SDR-2 splits the value on spaces, and this SDR reads that as U+0020.
+Asciidoctor writes the value of the `role` attribute to the output as is, and its API doesn't agree with itself.
+The `roles` and `remove_role` methods split the value on a tab as well as on a space, whereas `has_role?` and `add_role` only recognize the space.
+For `[role="a<tab>b"]`, `roles` returns `a` and `b`, but `has_role?` returns false for both.
+SDR-2 splits the value on spaces, and this SDR reads that as U+0020, which settles the inconsistency in favor of `has_role?`.
 No role value of the corpus contains a tab.
 
 The character that precedes a bare URL::
