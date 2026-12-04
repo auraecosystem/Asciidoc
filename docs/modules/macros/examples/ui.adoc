@@ -37,6 +37,18 @@ Select a file in the file navigator and click btn:[Open].
 
 |kbd:[Ctrl + +]
 |Increase zoom
+
+|kbd:[Ctrl+X] kbd:[Ctrl+E]
+|In a shell prompt, open the command line text in `$EDITOR`
+
+|kbd:[Ctrl+R] kbd:[t]
+|In Vim insert mode, paste the contents of the register “t” into the buffer
+
+|kbd:[f] kbd:[q]
+|In Vim, find the next occurrence of the letter “q” on the current line
+
+|kbd:[Ctrl+X] kbd:[k]
+|In Emacs, kill (close) the current buffer
 |===
 // end::key[]
 
