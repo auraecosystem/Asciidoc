@@ -165,7 +165,7 @@ In both cases, the line numbers reported by the parser come from the provenance 
 
 The `leveloffset` attribute of the include directive is recorded in the provenance mapping, for the range of lines that come from the include file.
 The parser applies the offset to the section titles in that range.
-The preprocessor no longer injects `:leveloffset:` attribute entries around the included lines.
+The level offset is honored without modifying the content stream.
 
 The offsets of nested includes add up, as they do today.
 A relative offset (e.g., `+1`) is added to the offset in effect at the include directive, while an absolute offset (e.g., `2`) replaces it.
