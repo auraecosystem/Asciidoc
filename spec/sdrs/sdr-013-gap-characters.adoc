@@ -15,7 +15,7 @@ The language documentation uses "`space`", "`space or tab`", and "`space-like ch
 The specification outline defines a space character as "`a space, tab, or line ending`" and leaves the precise list as an open question.
 The existing SDRs and the draft grammar use "`space`" without stating whether it means U+0020 only.
 
-In the absence of a definition, each implementation inherits the one of its host language or regular expression engine.
+In the absence of a definition, each implementation inherits the definition of its host language or regular expression engine.
 Asciidoctor mixes four definitions within the same code base.
 
 [cols="1,3,2"]
@@ -231,7 +231,7 @@ space = ' '
 tab = '\t'
 horizontal_gap = [ \t]
 gap = [ \t\n\r]
-not_gap = [^ \t\n\r]
+regular = [^ \t\n\r]
 eol = '\r'? '\n' / !.
 empty_line = horizontal_gap* eol
 ----
@@ -248,7 +248,7 @@ list_marker = horizontal_gap* ('*'+ / '-') horizontal_gap+
 constrained_strong = '*' !gap strong_content '*' !alpha_d
 
 // a subscript doesn't contain a gap character
-subscript = '~' $(!'~' not_gap)+ '~'
+subscript = '~' $(!'~' regular)+ '~'
 
 // the hard line break names the space
 hard_line_break = space '+' &eol
@@ -390,7 +390,10 @@ The documentation doesn't define which characters are spaces, so this SDR doesn'
 
 * The documentation of attribute lists already names the "`space or tab characters`", which are the horizontal gap characters.
 * The documentation of text formatting says that the formatted text must not "`start or end with a space-like character`".
-This SDR replaces "`space-like character`" with "`gap character`".
+This SDR replaces "`space-like character`" with "`gap character`" in that rule.
+The documentation also uses "`space-like character`" for the character that precedes or follows the formatting marks.
+That rule isn't about spacing only, since a punctuation mark or a no-break space qualifies as well.
+It has to be defined with each span, and it's outside the scope of this SDR.
 * The documentation of subscript and superscript says that the text "`may not contain spaces`" and recommends `+{sp}+`.
 This remains true.
 A no-break space is now an explicit alternative.
