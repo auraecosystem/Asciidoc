@@ -98,12 +98,12 @@ We need a single definition that doesn't depend on a host language.
 
 === How these characters are used
 
-The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus contains 155 repositories, 60,394 unique AsciiDoc files, and about 7.2 million lines.
+The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus contains 155 repositories and 60,386 unique AsciiDoc files.
 
 * The tab is part of the language as it's written today.
-Lines indented with a tab appear in 104 repositories (1,971 files).
+Lines indented with a tab appear in 104 repositories (1,970 files).
 A tab directly follows a block marker, such as a list marker, in 13 repositories.
-* The no-break space (U+00A0) appears in 70 repositories (599 files).
+* The no-break space (U+00A0) appears in 69 repositories (598 files).
 The other Unicode spaces are much less common: U+2009 in 8 repositories, U+202F and U+3000 in 6 each, U+200A in 5.
 * A Unicode space rarely touches the syntax.
 It changes how a span is recognized, depending on the definition, in 6 repositories (19 lines).
@@ -112,7 +112,7 @@ A table cell starts or ends with one in 20 repositories, typically a cell that o
 * A line that only contains Unicode spaces appears in 11 repositories (116 lines).
 A line ends with a Unicode space in 23 repositories (393 lines).
 * A form feed (U+000C) is used as a line on its own in 2 repositories.
-The vertical tab only appears in a binary file.
+The vertical tab doesn't appear in any document.
 
 === Design principles
 
@@ -439,8 +439,11 @@ The grammars of the parsing lab have to accept a tab where they only accept a sp
 
 === Measured on real-world documents
 
-The figures come from the asciidoc-census corpus described in <<How these characters are used>>.
+The figures come from the `gap-characters` study of asciidoc-census, run on the corpus described in <<How these characters are used>>.
+They can be reproduced with `adoc-census run gap-characters`, and the report lists the commit of each repository.
 Each file is read once, the line endings are removed, and each line is tested against the patterns of Asciidoctor, compiled once with the Ruby definition of `\s` and once with the JavaScript one.
+A file with a NUL character in its first 8000 characters is counted as binary and skipped, which applies to 2 files.
+The study works line by line, so it doesn't know whether a line is in a verbatim block, and it doesn't see a span that continues on the next line.
 
 * Tabs keep their current meaning in all the documents of the corpus.
 * The spans that contain a Unicode space at a boundary keep the result that Asciidoctor gives today (6 repositories, 19 lines).
@@ -449,7 +452,8 @@ Each file is read once, the line endings are removed, and each line is tested ag
 * A form feed alone on a line stops acting as an empty line (2 repositories).
 * No role value of the corpus contains a tab or repeated spaces.
 * No line of the corpus ends with a tab followed by a plus.
-* The corpus hasn't been measured for a form feed at the end of a line or at the boundary of a table cell, nor for a carriage return outside a line ending.
+* No line of the corpus ends with a form feed or a vertical tab after other content, and no table cell starts or ends with one.
+* No line of the corpus contains a carriage return outside a line ending.
 
 == Rejected alternatives
 
