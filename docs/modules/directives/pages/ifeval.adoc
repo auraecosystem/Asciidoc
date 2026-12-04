@@ -183,6 +183,9 @@ They're compared as strings, which gives the expected result when checking wheth
 \ifeval::[{is-snapshot} == true]
 ----
 
+An attribute reference always resolves to text.
+If `is-snapshot` is set to the boolean value `true` through the API of the processor, that's equivalent to setting it to the string `true`, so the comparison above is true.
+
 CAUTION: Strings that look like version numbers are not compared as versions.
 For example, `"10.0.0" > "9.0.0"` is false because the character `1` comes before the character `9`.
 
