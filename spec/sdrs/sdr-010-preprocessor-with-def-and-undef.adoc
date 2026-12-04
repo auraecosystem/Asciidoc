@@ -40,7 +40,7 @@ For instance, `:name: value` directly below a line of text is the second line of
 
 === Two languages that overlap
 
-The discussion on Zulip led to a different framing.
+The discussion in the chat led to a different framing.
 AsciiDoc contains two languages:
 
 * the preprocessor language, which works on lines and holds a table of symbols;
@@ -120,8 +120,10 @@ Asciidoctor splits such a line on the first separator it finds, so `b+c` is look
 * The single-line form (`ifdef::cloud[text]`) replaces the directive with its text when the condition is true.
 * The `ifeval` expression follows SDR-9.
 * `endif` closes the innermost open conditional.
-The grammar below follows the specification outline, which lists the target on `endif` as removed syntax (see the Removed syntax appendix).
-Since `endif::name[]` is still widely used, whether it's accepted and how documents are migrated is a separate decision, which this SDR will follow.
+It may repeat the names of the conditional it closes (e.g., `endif::cloud[]`).
+That form is still widely used, so the grammar below accepts it, even though the specification outline lists the target on `endif` as removed syntax (see the Removed syntax appendix).
+In this SDR, the names on `endif` don't change which conditional is closed.
+Whether they're only a hint or must match the opening directive, what's reported when they don't match, and whether the form is deprecated is a separate decision, which this SDR will follow.
 
 The include directive keeps its current attributes (`lines`, `tag`/`tags`, `indent`, `opts=optional`, etc.) and its current behavior for safe modes, URIs, and `max-include-depth`.
 The lines of an included AsciiDoc file are preprocessed.
@@ -201,10 +203,11 @@ escaped     = '\' directive
 directive   = def / undef / conditional / endif / include
 def         = 'def::' name:name '[' value:$(!(']' EOL) .)* ']' EOL
 undef       = 'undef::' name:name '[]' EOL
-conditional = ('ifdef' / 'ifndef') '::' names:$(name (',' name)+ / name ('+' name)*) '[' text:$(!(']' EOL) .)* ']' EOL
+conditional = ('ifdef' / 'ifndef') '::' names:names '[' text:$(!(']' EOL) .)* ']' EOL
             / 'ifeval::[' expression:$(!(']' EOL) .)+ ']' EOL
-endif       = 'endif::[]' EOL
+endif       = 'endif::' names:names? '[]' EOL
 include     = 'include::' target:$([^\[ \t] [^\[]*) '[' attrlist:$(!(']' EOL) .)* ']' EOL
+names       = $(name (',' name)+ / name ('+' name)*)
 name        = $([A-Za-z0-9_] [A-Za-z0-9_-]*)
 other       = (!EOL .)* EOL
 EOL         = !.
