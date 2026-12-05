@@ -1,0 +1,150 @@
+= Section
+
+== Description
+
+A *section block*, referred to as a *section*, is a compound block element denoted by an atx-style heading marker (one or more `=` characters followed by a space) and no `discrete` style.
+
+The section includes all content that follows the section heading line until the next sibling or parent section heading or the document boundary.
+A section heading line, along with any preceding block metadata attached to it, must be preceded by an empty line or the start of the document.
+
+The section heading marker designates the hierarchical level of the section:
+
+* `=` indicates level 0 (document title or part/chapter depending on doctype)
+* `==` indicates level 1
+* `===` indicates level 2
+* `====` indicates level 3
+* `=====` indicates level 4
+* `======` indicates level 5
+
+Section level transitions govern the document hierarchy:
+
+* Following a section with a section of a higher numerical level (e.g., level 1 followed by level 2) creates a child section nested within the preceding section. Section levels cannot skip intermediate levels (for example, a level 1 section cannot be directly followed by a level 3 section).
+* Following a section with a section of the same level (e.g., level 2 followed by level 2) terminates the current section and creates a sibling section at the same hierarchical level.
+* Following a section with a section of a lower numerical level (e.g., level 3 followed by level 1) terminates the current section and any intermediate parent sections up to the matching level, creating a sibling section to the preceding section at that level.
+
+Sections are compound blocks and can contain other section blocks as well as basic, verbatim, compound, empty, and raw block elements.
+Sections are only permitted directly inside the document block or within another section block.
+They are not permitted inside any non-section block elements (for example, a section cannot start or end inside a sidebar or example block).
+
+=== Syntax examples
+
+.A basic section with a paragraph
+[,asciidoc]
+----
+== Section Title
+
+A paragraph inside the section.
+----
+
+.Nested sections
+[,asciidoc]
+----
+== Level 1 Section
+
+Paragraph in level 1 section.
+
+=== Level 2 Section
+
+Paragraph in level 2 section.
+
+==== Level 3 Section
+
+Paragraph in level 3 section.
+
+== Another Level 1 Section
+
+Paragraph in the second level 1 section.
+----
+
+== Form, content model, and context
+
+[cols="2h,4"]
+|===
+|Element type |block
+|Structural form |section
+|Content model |compound
+|Permitted content |any block element (basic, verbatim, compound, empty, raw) and child section blocks
+|Permitted parents |document, section
+|DOM interface |Section
+|===
+
+=== Attributes and metadata
+
+A section can accept the following built-in attributes and metadata forms:
+
+* Section title (defined on the heading line)
+* id (named, shorthand `#id`, or auto-generated form)
+* reftext (named and shorthand forms)
+* role(s) (named and shorthand forms)
+* options (named and shorthand forms)
+* style (positional form; note that specifying the `discrete` style transforms the heading into a discrete heading block rather than a section block)
+* data- named attributes
+
+== Grammar
+
+The grammar rule for a section block is defined as follows:
+
+----
+section = heading_line block* section*
+----
+
+Where a `heading_line` consists of a repeating marker (`=`), one or more spaces, and title text, and is preceded by an optional block metadata block.
+
+== ASG schema and examples
+
+The ASG schema for a section block extends `abstractHeading` and is defined as follows:
+
+.ASG schema
+[,json]
+----
+"section": {
+  "type": "object",
+  "allOf": [{ "$ref": "#/$defs/abstractHeading" }],
+  "unevaluatedProperties": false,
+  "required": ["name"],
+  "defaults": { "blocks": [] },
+  "properties": {
+    "name": {
+      "type": "string",
+      "const": "section"
+    },
+    "blocks": { "$ref": "#/$defs/sectionBody" }
+  }
+}
+----
+
+Here's an example of an ASG node for a basic section containing a paragraph:
+
+.ASG representation
+[,json]
+----
+{
+  "name": "section",
+  "type": "block",
+  "title": [
+    {
+      "name": "text",
+      "type": "string",
+      "value": "Section Title",
+      "location": [{ "line": 1, "col": 4 }, { "line": 1, "col": 16 }]
+    }
+  ],
+  "level": 1,
+  "location": [{ "line": 1, "col": 1 }, { "line": 3, "col": 9 }],
+  "blocks": [
+    {
+      "name": "paragraph",
+      "type": "block",
+      "inlines": [
+        {
+          "name": "text",
+          "type": "string",
+          "value": "paragraph",
+          "location": [{ "line": 3, "col": 1 }, { "line": 3, "col": 9 }]
+        }
+      ],
+      "location": [{ "line": 3, "col": 1 }, { "line": 3, "col": 9 }]
+    }
+  ]
+}
+----
