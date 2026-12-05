@@ -199,4 +199,5 @@ On the day the review window closes, a message stating whether the SDR can be me
 
 MRs with the *status::hold* label are ignored.
 Since the messages are computed from the MRs, an extension (a new *Merge after* date) or an objection (an unresolved thread) is taken into account automatically.
+The messages about a blocked SDR state the number of unresolved threads on its MR.
 The pipeline is defined in [.path]_.gitlab-ci.yml_ and the script in [.path]_.gitlab/ci/sdr-reminders.mjs_ (Node.js, with no dependencies).
