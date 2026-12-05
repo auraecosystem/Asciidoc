@@ -9,9 +9,9 @@
  * - the review window opening date is a line of the MR description:
  *   `Review window opened: YYYY-MM-DD`;
  * - the review window closing date is the "Merge after" date of the MR;
- * - an objection is an unresolved thread, which GitLab reports through
- *   `blocking_discussions_resolved` (the project requires all threads to be
- *   resolved before merging).
+ * - an objection is an unresolved thread. The threads are counted with the
+ *   GraphQL API, since the `blocking_discussions_resolved` attribute of the
+ *   REST API depends on a project setting and can be outdated in the list of MRs.
  *
  * Each run posts the daily reminders (a few days before a review window closes,
  * and on the day it closes), and the digest on the configured day of the week.
@@ -20,6 +20,8 @@
  * Environment variables:
  *
  *   CI_API_V4_URL, CI_PROJECT_ID  GitLab API URL and project (set by GitLab CI)
+ *   CI_API_GRAPHQL_URL, CI_PROJECT_PATH
+ *                                 GitLab GraphQL API URL and project path (set by GitLab CI)
  *   GITLAB_API_TOKEN              optional, only needed if the project isn't public
  *   SDR_LABEL                     label of SDR MRs (default: requires SDR)
  *   SDR_EXCLUDED_LABELS           comma-separated labels of MRs to ignore (default: status::hold)
@@ -67,14 +69,20 @@ export function excludeLabels (mrs, excludedLabels) {
   return mrs.filter((mr) => !(mr.labels || []).some((label) => excludedLabels.includes(label)))
 }
 
-export function toSdr (mr) {
+export function formatThreads (count) {
+  return count === 1 ? 'an unresolved thread' : `${count} unresolved threads`
+}
+
+/** Return the state of an SDR from its MR and the number of unresolved threads on that MR. */
+export function toSdr (mr, unresolvedThreads = 0) {
   const match = OPENED_RX.exec(mr.description || '')
   const sdr = {
     iid: mr.iid,
     title: mr.title,
     url: mr.web_url,
     draft: Boolean(mr.draft || mr.work_in_progress),
-    blocked: mr.blocking_discussions_resolved === false,
+    unresolvedThreads,
+    blocked: unresolvedThreads > 0,
     opened: match ? match[1] : undefined,
     closes: mr.merge_after ? toUtcDate(mr.merge_after) : undefined,
   }
@@ -113,7 +121,9 @@ export function buildDigest (sdrs, today) {
     } else if (sdr.closes) {
       const days = daysBetween(today, sdr.closes)
       if (sdr.blocked) {
-        sections['Blocked by an unresolved thread'].push(`- ${sdr.link}: window closes on ${sdr.closes} (${formatDays(days)})`)
+        sections['Blocked by an unresolved thread'].push(
+          `- ${sdr.link}: ${formatThreads(sdr.unresolvedThreads)}, window closes on ${sdr.closes} (${formatDays(days)})`
+        )
       } else if (days > 0) {
         sections['In review'].push(`- ${sdr.link}: window closes on ${sdr.closes} (${formatDays(days)})`)
       } else {
@@ -141,12 +151,12 @@ export function buildReminders (sdrs, today, reminderDays, mention = '') {
     const days = daysBetween(today, sdr.closes)
     if (days === reminderDays) {
       const status = sdr.blocked
-        ? "It's currently blocked by an unresolved thread."
+        ? `It's currently blocked by ${formatThreads(sdr.unresolvedThreads)}.`
         : 'This is the last chance to raise a justified objection (as a thread on the MR) or to request a motivated extension.'
       messages.push(`${prefix}The review window of ${sdr.link} closes on ${sdr.closes} (${formatDays(days)}). ${status}`)
     } else if (days === 0) {
       const status = sdr.blocked
-        ? "It can't be merged until its unresolved threads are resolved."
+        ? `It's blocked by ${formatThreads(sdr.unresolvedThreads)} and can't be merged until ${sdr.unresolvedThreads === 1 ? "it's" : "they're"} resolved.`
         : "With no unresolved thread, it's accepted and can be merged."
       messages.push(`The review window of ${sdr.link} closes today. ${status}`)
     }
@@ -166,6 +176,45 @@ export async function fetchSdrMrs (apiUrl, projectId, label, token) {
     page = response.headers.get('x-next-page')
   }
   return mrs
+}
+
+const THREADS_QUERY = `query ($path: ID!, $iids: [String!], $after: String) {
+  project(fullPath: $path) {
+    mergeRequests(iids: $iids, first: 100, after: $after) {
+      nodes { iid resolvableDiscussionsCount resolvedDiscussionsCount }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`
+
+/** Return the number of unresolved threads of a MR, as reported by the GraphQL API. */
+export function countUnresolvedThreads (node) {
+  return Math.max(0, (node.resolvableDiscussionsCount || 0) - (node.resolvedDiscussionsCount || 0))
+}
+
+/** Return a map from the iid of each MR to its number of unresolved threads. */
+export async function fetchUnresolvedThreads (graphqlUrl, projectPath, iids, token) {
+  const counts = new Map()
+  if (!iids.length) return counts
+  const headers = { 'Content-Type': 'application/json', ...(token ? { 'PRIVATE-TOKEN': token } : {}) }
+  let after = null
+  do {
+    const response = await fetch(graphqlUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ query: THREADS_QUERY, variables: { path: projectPath, iids: iids.map(String), after } }),
+    })
+    const result = await response.json().catch(() => ({}))
+    const mergeRequests = result.data?.project?.mergeRequests
+    if (!response.ok || result.errors || !mergeRequests) {
+      throw new Error(`GitLab GraphQL API error: ${response.status} ${JSON.stringify(result.errors || result)}`)
+    }
+    for (const node of mergeRequests.nodes) counts.set(Number(node.iid), countUnresolvedThreads(node))
+    after = mergeRequests.pageInfo.hasNextPage ? mergeRequests.pageInfo.endCursor : null
+  } while (after)
+  const missing = iids.filter((iid) => !counts.has(Number(iid)))
+  if (missing.length) throw new Error(`No thread count for MR(s): ${missing.map((iid) => `!${iid}`).join(', ')}`)
+  return counts
 }
 
 export async function postZulip ({ site, email, apiKey, stream, topic, content }) {
@@ -193,7 +242,14 @@ async function main (env = process.env) {
     env.GITLAB_API_TOKEN
   )
   const excludedLabels = (env.SDR_EXCLUDED_LABELS ?? 'status::hold').split(',').map((label) => label.trim()).filter(Boolean)
-  const sdrs = excludeLabels(mrs, excludedLabels).map(toSdr)
+  const sdrMrs = excludeLabels(mrs, excludedLabels)
+  const unresolvedThreads = await fetchUnresolvedThreads(
+    env.CI_API_GRAPHQL_URL || 'https://gitlab.eclipse.org/api/graphql',
+    env.CI_PROJECT_PATH || 'eclipse/asciidoc-lang/asciidoc-lang',
+    sdrMrs.map((mr) => mr.iid),
+    env.GITLAB_API_TOKEN
+  )
+  const sdrs = sdrMrs.map((mr) => toSdr(mr, unresolvedThreads.get(mr.iid)))
 
   const messages = []
   const isoWeekday = new Date(`${today}T00:00:00Z`).getUTCDay() || 7
