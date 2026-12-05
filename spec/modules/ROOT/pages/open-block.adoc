@@ -1,0 +1,126 @@
+= Open Block
+
+== Description
+
+An *open block* is a versatile, anonymous container that can hold any other block element.
+It can act as a wrapper to group blocks, apply attributes or roles to multiple blocks, or serve as a fallback when no specific block type is assigned.
+
+Open blocks are always expressed in a **delimited** structural form, using four or more tilde (`~`) characters as delimiter lines.
+
+=== Syntax examples
+
+.A basic open block
+[,asciidoc]
+----
+~~~~
+An open block.
+It can contain multiple paragraphs or other block elements.
+~~~~
+----
+
+.Nested open blocks using varying-length delimiters
+[,asciidoc]
+----
+~~~~~~
+Outer open block.
+
+~~~~
+Inner open block.
+~~~~
+~~~~~~
+----
+
+.Legacy delimiter form (deprecated)
+[WARNING]
+====
+The legacy delimiter form using exactly two hyphens (`--`) is deprecated but continues to be supported for backward compatibility:
+
+[,asciidoc]
+----
+--
+Legacy open block.
+--
+----
+====
+
+== Form, content model, and context
+
+[cols="2h,4"]
+|===
+|Element type |block
+|Structural form |delimited
+|Content model |compound
+|Permitted content |any block element
+|Permitted parents |document (if document has no sections), preamble, compound block, list item, table cell
+|DOM interface |Open
+|===
+
+== Attributes and metadata
+
+An open block can accept the following built-in attributes and metadata forms:
+
+* Block title
+* id
+* role(s)
+* options
+
+== Grammar
+
+// TODO: Define grammar
+
+== ASG schema and examples
+
+The ASG schema for an open block is a parent block.
+
+.ASG schema
+[,json]
+----
+"open": {
+  "type": "object",
+  "allOf": [{ "$ref": "#/$defs/parentBlock" }],
+  "properties": {
+    "name": {
+      "type": "string",
+      "constant": "open"
+    }
+  }
+}
+----
+
+Here's an example of an ASG node for a basic open block:
+
+.ASG representation
+[,json]
+----
+{
+  "name": "open",
+  "type": "block",
+  "location": [
+    { "line": 1, "col": 1 },
+    { "line": 3, "col": 4 }
+  ],
+  "form": "delimited",
+  "delimiter": "~~~~",
+  "blocks": [
+    {
+      "name": "paragraph",
+      "type": "block",
+      "location": [
+        { "line": 2, "col": 1 },
+        { "line": 2, "col": 14 }
+      ],
+      "inlines": [
+        {
+          "name": "text",
+          "type": "string",
+          "location": [
+            { "line": 2, "col": 1 },
+            { "line": 2, "col": 14 }
+          ],
+          "value": "An open block."
+        }
+      ]
+    }
+  ]
+}
+----
