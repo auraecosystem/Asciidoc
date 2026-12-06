@@ -125,12 +125,15 @@ Each term names a fixed set of characters, so that a rule of the specification i
 
 == Accepted decision
 
-AsciiDoc recognizes four *gap characters*: space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D).
+AsciiDoc recognizes three *gap characters*: the space (U+0020), the tab (U+0009), and the line ending.
 The space and the tab are the *horizontal gap characters*.
-The line feed and the carriage return are the *line ending characters*.
+The *line ending* is a line feed (U+000A), optionally preceded by a carriage return (U+000D).
+
+The carriage return has no meaning by itself.
+It's only recognized directly before a line feed, where the two characters form a single line ending.
 
 No other character is ever treated as spacing by the syntax.
-Every other character, including the no-break space and all other Unicode spaces, is a regular character.
+Every other character, including the no-break space, all other Unicode spaces, and a carriage return that isn't followed by a line feed, is a regular character.
 
 Each rule of the specification names the set it relies on.
 "`A space`" always means U+0020 and nothing else.
@@ -142,11 +145,11 @@ Each rule of the specification names the set it relies on.
 space:: The character U+0020.
 tab:: The character U+0009.
 horizontal gap character:: A space or a tab.
-line ending character:: A line feed (U+000A) or a carriage return (U+000D).
-line ending:: A line feed, optionally preceded by a carriage return.
-gap character:: A horizontal gap character or a line ending character.
-The gap characters are U+0020, U+0009, U+000A, and U+000D.
+line ending:: A line feed (U+000A), optionally preceded by a carriage return (U+000D).
+A line ending counts as a single gap character, even when it's written with two characters.
+gap character:: A horizontal gap character or a line ending.
 regular character:: Any character that isn't a gap character.
+A carriage return that isn't followed by a line feed is a regular character.
 
 The terms "`whitespace`", "`blank`", "`space-like character`", and "`spacing character`" aren't used in the specification.
 
@@ -156,7 +159,7 @@ The following characters are regular characters, like a letter or a punctuation 
 
 * The Unicode spaces, such as the no-break space (U+00A0), the narrow no-break space (U+202F), the thin space (U+2009), and the ideographic space (U+3000).
 * The invisible characters, such as the zero-width space (U+200B) and the byte order mark (U+FEFF) when it isn't the first character of the document.
-* The other control characters, such as the form feed (U+000C) and the vertical tab (U+000B).
+* The other control characters, such as the form feed (U+000C), the vertical tab (U+000B), and a carriage return (U+000D) that isn't followed by a line feed.
 
 Therefore, a regular character such as the no-break space:
 
@@ -218,8 +221,10 @@ An empty line is a line that contains no character, or only horizontal gap chara
 The horizontal gap characters at the end of a line aren't significant.
 Whether a processor has to preserve them in specific contexts, such as an include file that isn't AsciiDoc, is outside the scope of this SDR.
 
-A carriage return is expected as part of a line ending.
-A carriage return found anywhere else is a gap character, but it doesn't end the line and it isn't a horizontal gap character.
+The line feed is the universal line ending.
+A carriage return is only accepted before it for compatibility with documents that use Windows line endings.
+A carriage return found anywhere else is a regular character.
+It doesn't end the line, it isn't trimmed, and it makes the line that contains it a line that isn't empty.
 
 === Grammar
 
@@ -230,11 +235,15 @@ The terms map to the following rules, which replace the `space` rule that each g
 space = ' '
 tab = '\t'
 horizontal_gap = [ \t]
-gap = [ \t\n\r]
-regular = [^ \t\n\r]
-eol = '\r'? '\n' / !.
+line_ending = '\r'? '\n'
+gap = horizontal_gap / line_ending
+regular = !gap .
+eol = line_ending / !.
 empty_line = horizontal_gap* eol
 ----
+
+The `gap` rule can't be a character class, since a carriage return is only a gap character when a line feed follows it.
+A processor that removes the carriage return of each line ending before it parses the document can use `gap = [ \t\n]` and `regular = [^ \t\n]` instead.
 
 A rule then states which set it relies on.
 The following excerpts are simplified to show the boundaries only.
@@ -260,7 +269,7 @@ It has to use `gap` at these two boundaries to keep a tab or a line ending from 
 
 === Examples
 
-In the following examples, `<nbsp>` stands for U+00A0, `<nnbsp>` for U+202F, `<tab>` for U+0009, and `<ff>` for U+000C.
+In the following examples, `<nbsp>` stands for U+00A0, `<nnbsp>` for U+202F, `<tab>` for U+0009, `<ff>` for U+000C, and `<cr>` for U+000D.
 
 [cols="3,3,1,1"]
 |===
@@ -284,6 +293,11 @@ In the following examples, `<nbsp>` stands for U+00A0, `<nnbsp>` for U+202F, `<t
 |`+Test~a1<nbsp>a2~+`
 |subscript that contains a no-break space
 |same
+|*changes*
+
+|`+Test~a1<cr>a2~+`
+|subscript that contains a carriage return
+|*changes*
 |*changes*
 
 |`+a *<nbsp>bold* b+`
@@ -336,6 +350,11 @@ In the following examples, `<nbsp>` stands for U+00A0, `<nnbsp>` for U+202F, `<t
 |*changes*
 |*changes*
 
+|A line that only contains `<cr>` before its line ending, between two paragraphs
+|one paragraph
+|*changes*
+|*changes*
+
 |`+\|<nbsp>\|b+`
 |first cell contains a no-break space
 |same
@@ -373,7 +392,7 @@ At a minimum, the TCK must cover a no-break space and a tab at each of these loc
 == Alignment with the specification goals
 
 A specification that can be implemented in any language can't delegate a definition to a host language.
-This SDR replaces an implicit definition, which differs between Ruby, JavaScript, and Unicode versions, with four code points.
+This SDR replaces an implicit definition, which differs between Ruby, JavaScript, and Unicode versions, with three gap characters made of four code points.
 
 It also gives the specification a vocabulary.
 Once the terms are defined, every rule that mentions a space can be read without guessing, and the open question in the outline ("`Precisely, what space characters are permitted?`") is answered.
@@ -415,8 +434,10 @@ Since the form feed is invisible, the author can't see why two blocks are joined
 Carriage return outside a line ending::
 Asciidoctor removes every carriage return at the end of a line, since it uses `rstrip`.
 A line that only contains a carriage return before its line ending is an empty line in Asciidoctor.
+Within a line, Asciidoctor treats a carriage return as spacing wherever it uses `\s`, such as at the boundaries of a constrained span or in a subscript.
 With this SDR, only the carriage return that directly precedes the line feed is part of the line ending.
-Any other carriage return stays in the line, and it makes the line a line that isn't empty.
+Any other carriage return is a regular character.
+It stays in the line, it makes the line a line that isn't empty, and it can be used in a span or a subscript like any other regular character.
 
 Role names separated by a tab::
 Asciidoctor writes the value of the `role` attribute to the output as is, and its API doesn't agree with itself.
@@ -434,6 +455,7 @@ Asciidoctor extends a bare URL across a no-break space and produces a broken lin
 
 Asciidoctor.js has to replace `\s`, `\S`, and `trim` with explicit character classes.
 This changes its behavior for the Unicode spaces at a syntax boundary, and brings it in line with Asciidoctor.
+Asciidoctor.js 4.3.0 also ends a line at a carriage return that isn't followed by a line feed, which it has to stop doing.
 
 The grammars of the parsing lab have to accept a tab where they only accept a space today, and a gap character at the boundaries of a span.
 
@@ -477,6 +499,14 @@ It's the shortest definition, but the tab is used for indentation in 104 reposit
 The set would add the form feed and the vertical tab, and match Asciidoctor exactly.
 These two characters aren't used as spacing in AsciiDoc documents, apart from a form feed alone on a line in 2 repositories.
 Two more code points in every rule aren't worth it.
+
+=== Treat the carriage return as a gap character on its own
+
+The carriage return would be a gap character wherever it's found, like in Ruby and JavaScript where `\s` matches it.
+A carriage return by itself has no meaning.
+It doesn't end a line, and it isn't used to separate anything within a line.
+It's only part of the definition because the line ending of Windows is written with two characters, whereas the line feed is the universal line ending.
+A carriage return on its own would also be a gap character that is neither a horizontal gap character nor a line ending, which adds a case to every rule for a character that no line of the corpus uses this way.
 
 === Let a tab replace a space in every rule
 
