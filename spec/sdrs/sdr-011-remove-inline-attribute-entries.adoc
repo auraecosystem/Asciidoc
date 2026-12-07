@@ -164,7 +164,8 @@ The following test cases will be added to the TCK:
 The goal of the first version of the specification is to match the AsciiDoc language as described by Asciidoctor 2.0.x as best as possible, but not to propagate deprecations (see the goal in `process/release-plan.adoc`).
 Inline attribute entries are documented as strongly discouraged and likely to be removed, which makes them a deprecated feature in all but name.
 
-Removing the feature also serves the parsing goals of the specification.
+The specification also shouldn't propagate a feature that makes the language difficult to parse or to implement, and inline attribute entries have been identified as one of them.
+Carrying the feature forward would lock the specification, and every implementation, into the problems it causes.
 Since SDR-5, attribute references are resolved by an inline preprocessor described by a formal grammar (SDR-4).
 Supporting inline attribute entries would require the inline preprocessor of one block to update a state that the inline preprocessor of the following blocks depends on.
 The result of parsing would then depend on the processing order, which the specification would have to define precisely, and which would prevent implementations from processing the inline content of blocks lazily or independently.
@@ -191,7 +192,7 @@ In the meantime, a `cellbgcolor` attribute set with an attribute entry line befo
 We searched for inline attribute entries in the corpus of the https://github.com/ggrossetie/asciidoc-census[asciidoc-census] project (154 public repositories, 63,638 AsciiDoc files, collected in November 2026), using the regular expression `+\{set:[^}]*\}+` on `.adoc`, `.asciidoc`, and `.asc` files.
 
 We found 184 matching lines in 16 files.
-After excluding the documentation of the feature itself, the test fixtures of AsciiDoc processors, a cheat sheet that demonstrates the syntax, and a false positive (a JSON payload in a code example), only 6 repositories use the feature:
+After excluding the documentation of the feature itself, the test fixtures of AsciiDoc processors, a cheat sheet that demonstrates the syntax, an example in an outdated project, and a false positive (a JSON payload in a code example), only 5 repositories use the feature:
 
 [cols="2,1,1"]
 |===
@@ -216,13 +217,9 @@ After excluding the documentation of the feature itself, the test fixtures of As
 |riscv/riscv-isa-manual
 |2
 |`cellbgcolor`
-
-|asciidoctor-contrib/asciidoctor-latex (example)
-|1
-|`click_extras`
 |===
 
-In other words, the feature is used by less than 4% of the repositories in the corpus, and every use but one sets `cellbgcolor` to color the background of table cells.
+In other words, the feature is used by less than 4% of the repositories in the corpus, and every use sets `cellbgcolor` to color the background of table cells.
 This confirms that the main impact of the removal is on table cell styling, which is better addressed by a dedicated syntax (e.g., a cell role) than by a general mechanism that mutates the document state.
 
 == Rejected alternatives
