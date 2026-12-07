@@ -176,7 +176,7 @@ A reference to an unset attribute is left as is, see <<unset-attributes>>.
 
 A value is either a number or a string.
 
-A quoted operand is always a string.
+A quoted operand is always a string, even if its value matches the number syntax.
 Its value is the text between the quotes after attribute references are resolved.
 The quote style has no effect, so `"x" == 'x'` evaluates to true.
 Quotes are how the author forces a string comparison, e.g., `"{v}" == "2.0"`.
@@ -457,6 +457,10 @@ The reason is given when the result isn't obvious.
 |"{sectnumlevels}" == 3
 |true
 |A string and a number are compared as strings: `3` and `3`.
+
+|"{sectnumlevels}" == 3.0
+|false
+|The quoted operand is a string, even though its value matches the number syntax, so `3` and `3.0` are compared as strings.
 
 |"3" == 3
 |true
