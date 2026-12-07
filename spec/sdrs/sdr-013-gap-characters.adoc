@@ -169,6 +169,10 @@ Therefore, a non-gap character such as the no-break space:
 * makes the line that contains it a line that isn't empty
 * doesn't separate a block marker from its text, or one role from the next
 
+A non-gap character isn't necessarily a word character.
+A Unicode space may still act as a word boundary before or after the marks of a constrained span.
+That boundary is defined with each span, and it's outside the scope of this SDR.
+
 A processor may warn when a line only contains characters that have no visible glyph.
 
 === Which set a rule uses
@@ -252,6 +256,9 @@ The following excerpts are simplified to show the boundaries only.
 ----
 // a tab can follow a block marker
 list_marker = horizontal_gap* ('*'+ / '-') horizontal_gap+
+
+// a tab can follow the marker of a heading
+heading = '='+ horizontal_gap+ title eol
 
 // the content of a constrained span doesn't start or end with a gap character
 constrained_strong = '*' !gap strong_content '*' !alpha_d
