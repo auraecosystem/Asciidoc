@@ -1,0 +1,511 @@
+= SDR-10: Define the Preprocessor as an Independent Stage with def and undef
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/issues/26[asciidoc-lang#26]
+Discussion::
+* https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/Preprocessor.20as.20an.20independent.20stage[Preprocessor as an independent stage] (Zulip)
+
+== Context
+
+The preprocessor directives (`include`, `ifdef`, `ifndef`, `ifeval`, and `endif`) add or remove lines from the source document before those lines are parsed.
+The parser never sees a directive, only its outcome.
+
+Yet a directive can reference document attributes defined by attribute entries above it, including in the document body.
+An attribute entry is therefore both content (for the parser) and state (for the preprocessor).
+To find attribute entries, the preprocessor needs to know where blocks start and end, while the directives themselves can appear anywhere and ignore the block structure.
+This tension is one of the biggest hurdles to formalizing the AsciiDoc syntax using a grammar, and the subject of issue #26.
+
+=== The current behavior is parser-clocked
+
+Asciidoctor evaluates a directive when the parser consumes its line, against the document attributes known to the parser at that moment.
+The preprocessing is coupled to the parser and depends on the block structure.
+Since Asciidoctor reads a compound block (an example block, an open block, an admonition block, a list item with attached blocks) into a buffer before parsing it, a directive can be evaluated before an attribute entry written above it.
+
+[,asciidoc]
+----
+====
+:flag: yes
+
+\ifdef::flag[IN-EXAMPLE]
+====
+----
+
+Asciidoctor renders an empty example block.
+AsciiDoc.py and acdc both render `IN-EXAMPLE`, and so does an independent preprocessor that tracks attribute entries in stream order (see the https://github.com/ggrossetie/asciidoc-preprocessor[proof of concept]).
+
+Specifying the current behavior would mean specifying how far ahead the parser reads in every context.
+Making the preprocessor track attribute entries on its own avoids that, but the preprocessor then needs a coarse model of the block structure.
+For instance, `:name: value` directly below a line of text is the second line of a paragraph, not an attribute entry.
+
+=== Two languages that overlap
+
+The discussion in the chat led to a different framing.
+AsciiDoc contains two languages:
+
+* the preprocessor language, which works on lines and holds a table of symbols;
+* the document language, which describes the structure of the document.
+
+They overlap because attribute entries belong to both.
+The way out is to give the preprocessor its own way to define attributes, and to leave attribute entries to the document language.
+The include directive already works this way, since it's processed inside verbatim blocks where the document language doesn't apply.
+
+The attributes tested by directives and the attributes referenced in the content are mostly different.
+In the https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus, only 22% of the attributes defined in documents and tested by a conditional are also referenced in the content (90 of 414).
+For the attributes used in an include target or attrlist, it's 12% (22 of 177).
+
+== Accepted decision
+
+The specification will define the preprocessor as an independent stage that doesn't depend on the AsciiDoc syntax.
+
+. The preprocessor consumes the source line stream and produces an output line stream, along with a provenance mapping from each output line to the source file and line it comes from.
+The parser consumes the output line stream as ordinary input.
+. The preprocessor holds its own attribute state.
+That state is seeded by the attributes passed through the processor interface (API or CLI), and it's updated by the `def` and `undef` directives, in stream order.
+. The preprocessor doesn't recognize attribute entries or any other AsciiDoc syntax.
+An attribute entry is content for the parser only.
+. A directive is recognized at the start of any line, whatever the surrounding block structure.
+. An attribute defined with `def` is not visible to the content.
+
+The preprocessor is a pure function of the source files and the attributes passed through the processor interface.
+An implementation may still run it lazily, one line at a time, fused with the parser.
+The result is the same.
+
+How existing documents that rely on attribute entries in directives are migrated is a separate decision (see <<migration>>).
+
+== Decision summary
+
+=== Attribute state
+
+The preprocessor attribute state maps attribute names to values, with a _locked_ flag for each attribute.
+
+* It's initialized from the attributes passed through the processor interface, including the intrinsic attributes every processor must provide (`backend-*`, `basebackend-*`, `doctype-*`, `safe-mode-*`, etc.).
+An attribute passed without the soft-set modifier is locked.
+That includes an attribute passed as unset (e.g., `name!`), which stays unset.
+* `def::name[value]` sets `name` to `value`.
+* `undef::name[]` unsets `name`.
+* A `def` or `undef` naming a locked attribute doesn't change the state.
+
+The state is updated in stream order.
+A `def` applies to every line that follows it, including the lines of an include file, and the lines that follow the include directive in the including file.
+A `def` or `undef` in a conditional branch that's not taken has no effect, like any other line of that branch.
+
+This state, and no other, is consulted to evaluate `ifdef`, `ifndef`, and `ifeval`, and to resolve the attribute references in a directive line (the value of a `def`, the `ifeval` expression, the include target and its attrlist).
+
+As in SDR-9, a reference to an attribute that's not in the state is left as is, and the `attribute-missing` attribute has no effect on directives.
+For instance, `include::{missing}/intro.adoc[]` looks for a file named [.path]_{missing}/intro.adoc_, which is reported if it doesn't exist.
+
+=== The def and undef directives
+
+The name of a `def` or `undef` directive follows the syntax of attribute names and is normalized to lowercase.
+
+The value of a `def` directive is the text between the square brackets, with leading and trailing spaces removed.
+It's a single line.
+The value can be empty, so `def::cloud[]` defines `cloud` with an empty value, which is enough for `ifdef`.
+Attribute references in the value are resolved when the directive is processed, against the state at that point in the stream.
+
+Neither directive leaves a line in the output.
+
+=== Directives
+
+A directive is recognized at the start of any line, including inside a verbatim block, a passthrough block, a table, or a comment block.
+To show a directive as text, escape it with a backslash (e.g., `\ifdef::cloud[]`).
+The backslash is removed and the line is emitted as is.
+
+The conditional directives keep their current syntax and semantics, except that they only consult the preprocessor attribute state.
+
+* `ifdef` and `ifndef` accept several attribute names separated either by `,` (any) or by `+` (all), but not both.
+A line that mixes them, such as `ifdef::a,b+c[]`, doesn't match the grammar and is reported as a malformed directive.
+Asciidoctor splits such a line on the first separator it finds, so `b+c` is looked up as a single attribute name, which never matches.
+* The single-line form (`ifdef::cloud[text]`) replaces the directive with its text when the condition is true.
+* The `ifeval` expression follows SDR-9.
+* `endif` closes the innermost open conditional.
+It may repeat the names of the conditional it closes (e.g., `endif::cloud[]`).
+That form is deprecated, and the specification outline lists the target on `endif` as removed syntax (see the Removed syntax appendix).
+It's still widely used, so the grammar below accepts it to ease the migration of existing documents.
+The names on `endif` are ignored, like a comment.
+They don't change which conditional is closed, and nothing is reported when they don't match the opening directive.
+How the named form is handled during the migration, such as treating it as a hint to the author, is part of the migration decision (see <<migration>>).
+
+The include directive keeps its current attributes (`lines`, `tag`/`tags`, `indent`, `opts=optional`, etc.) and its current behavior for safe modes, URIs, and `max-include-depth`.
+The lines of an included AsciiDoc file are preprocessed.
+The lines of any other file are not.
+
+A directive must start at the beginning of a line.
+A directive on the same line as the separator of a table cell (`a|include::partial.adoc[]`) is not recognized.
+For the same reason, a directive in a line comment (`// include::partial.adoc[]`) is not recognized, so commenting out a directive line keeps working.
+
+=== Output lines
+
+A directive line never reaches the parser, and it doesn't leave an empty line in its place.
+
+* A `def`, `undef`, `ifdef`, `ifndef`, `ifeval`, or `endif` line produces no output line.
+* The lines of a conditional branch that's not taken produce no output line.
+* The single-line form of a conditional produces its text as one output line when the condition is true, and nothing otherwise.
+* An include directive is replaced by the lines of the included file, after they're preprocessed when the file is an AsciiDoc file.
+* An escaped directive produces the line without its leading backslash.
+* Any other line is output as is.
+
+For instance, the parser sees no empty line where the directives of the following document header were:
+
+[,asciidoc]
+----
+= Document Title
+:source-language: ruby
+\ifndef::env-github[:icons: font]
+\ifdef::env-github[]
+:note-caption: :paperclip:
+\endif::[]
+:toc:
+----
+
+Without `env-github`, the parser receives the document title followed by the `source-language`, `icons`, and `toc` attribute entries.
+With `env-github`, it receives the document title followed by the `source-language`, `note-caption`, and `toc` attribute entries.
+In both cases, the line numbers reported by the parser come from the provenance mapping, so they point at the source lines.
+
+=== Level offset
+
+The `leveloffset` attribute of the include directive is recorded in the provenance mapping, for the range of lines that come from the include file.
+The parser applies the offset to the section titles in that range.
+The level offset is honored without modifying the content stream.
+
+The offsets of nested includes add up, as they do today.
+A relative offset (e.g., `+1`) is added to the offset in effect at the include directive, while an absolute offset (e.g., `2`) replaces it.
+A `leveloffset` attribute entry written in the content is still an attribute entry for the parser, and the offset recorded in the provenance applies on top of it.
+
+=== Provenance
+
+The preprocessor emits, alongside its output, a mapping from each output line to its source file and line, including inside a `lines` or `tags` selection.
+Diagnostics from any stage must report source locations through this mapping.
+
+=== Diagnostics
+
+The following cases are reported, and processing continues.
+
+* A conditional that's still open at the end of the document.
+The lines that follow it are excluded if its branch is not taken.
+* A conditional that's opened in an include file and still open at the end of that file.
+It stays open in the including file, as it does today.
+* An `endif` without an open conditional.
+It produces no output line.
+* A line that starts like a directive (`def::`, `undef::`, `ifdef::`, `ifndef::`, `ifeval::`, `endif::`, or `include::`) but doesn't match the grammar, such as `ifdef::[]`.
+It's output as is.
+
+A `def` or `undef` that names a locked attribute is not reported, in the same way that an attribute passed through the processor interface silently overrides an attribute entry today.
+
+=== Grammar
+
+Each line is classified according to the following grammar, using the PEG formalism selected in SDR-4.
+The grammar applies to a single line, after the line terminator and any trailing space or tab characters are removed.
+
+[,peg]
+----
+line        = escaped / directive / other
+escaped     = '\' directive
+directive   = def / undef / conditional / endif / include
+def         = 'def::' name:name '[' value:$(!(']' EOL) .)* ']' EOL
+undef       = 'undef::' name:name '[]' EOL
+conditional = ('ifdef' / 'ifndef') '::' names:names '[' text:$(!(']' EOL) .)* ']' EOL
+            / 'ifeval::[' expression:$(!(']' EOL) .)+ ']' EOL
+endif       = 'endif::' names:names? '[]' EOL
+include     = 'include::' target:$([^\[ \t] [^\[]*) '[' attrlist:$(!(']' EOL) .)* ']' EOL
+names       = $(name (',' name)+ / name ('+' name)*)
+name        = $([A-Za-z0-9_] [A-Za-z0-9_-]*)
+other       = (!EOL .)* EOL
+EOL         = !.
+----
+
+The context the preprocessor carries from one line to the next is the attribute state, the stack of open conditionals, and the stack of include files.
+It doesn't depend on any other line.
+
+=== Examples
+
+==== A conditional that depends on a def
+
+[,asciidoc]
+----
+\def::cloud[]
+
+\ifdef::cloud[]
+This is for cloud only.
+\endif::[]
+----
+
+Result:: `This is for cloud only.` is kept.
+
+==== A conditional that depends on an attribute entry
+
+[,asciidoc]
+----
+:cloud:
+
+\ifdef::cloud[]
+This is for cloud only.
+\endif::[]
+----
+
+Asciidoctor:: The paragraph is kept.
+With this decision:: The paragraph is excluded, since the preprocessor doesn't see the attribute entry.
+Replacing `:cloud:` with `def::cloud[]` keeps it.
+
+==== An include target defined with def
+
+[,asciidoc]
+----
+\def::sourcedir[src/main/java]
+
+[,java]
+------
+\include::{sourcedir}/Hello.java[tag=main]
+------
+----
+
+Result:: The tagged region of [.path]_src/main/java/Hello.java_ is included in the listing block.
+
+==== A def inside an example block
+
+[,asciidoc]
+----
+====
+\def::flag[]
+
+\ifdef::flag[IN-EXAMPLE]
+====
+----
+
+Result:: `IN-EXAMPLE` is kept, whatever the surrounding block structure.
+
+==== A def is not visible to the content
+
+[,asciidoc]
+----
+\def::edition[pro]
+
+The edition is {edition}.
+----
+
+Result:: `+{edition}+` is not resolved, since `edition` is only defined for the preprocessor.
+To use the value in the content, also declare `:edition: pro`.
+
+==== An attribute locked by the API
+
+Given the attribute `edition=community` passed through the API:
+
+[,asciidoc]
+----
+\def::edition[pro]
+
+\ifeval::["{edition}" == "pro"]
+Pro only.
+\endif::[]
+----
+
+Result:: `Pro only.` is excluded, since `edition` is locked to `community`.
+
+==== A directive in a comment block
+
+[,asciidoc]
+----
+////
+\include::notes.adoc[]
+////
+----
+
+Asciidoctor:: The include is not processed.
+With this decision:: The lines of [.path]_notes.adoc_ are included in the comment block.
+To keep the directive as text in a comment, escape it.
+
+==== An include with a level offset
+
+[,asciidoc]
+----
+\include::chapter.adoc[leveloffset=+1]
+----
+
+Asciidoctor:: The preprocessor adds `:leveloffset: +1` and an empty line before the included lines.
+After them, it adds an empty line and an attribute entry that restores the previous value (or `:leveloffset!:` when there was none).
+With this decision:: The output lines are the lines of [.path]_chapter.adoc_, and the provenance records the level offset for them.
+The section titles get the same levels as in Asciidoctor.
+
+==== An include with a level offset in a paragraph
+
+[,asciidoc]
+----
+before
+\include::part.adoc[leveloffset=+1]
+after
+----
+
+When [.path]_part.adoc_ contains a single line of text:
+
+Asciidoctor:: The injected empty lines split the text into three paragraphs.
+With this decision:: Nothing is injected, so the three lines form a single paragraph, as they do without the `leveloffset` attribute.
+
+=== TCK test cases
+
+The preprocessor doesn't depend on the parser, so its output (lines and provenance) can be tested directly, without converting the document.
+The examples above are candidates for the TCK.
+The comparison corpus of the https://github.com/ggrossetie/asciidoc-preprocessor[proof of concept] (108 cases) covers the conditionals and the include directive, and can be adapted by replacing the attribute entries consulted by directives with `def`.
+
+== Alignment with the specification goals
+
+Independent of any implementation::
+The current behavior depends on how far ahead the Asciidoctor parser reads.
+With this decision, the result of the preprocessor only depends on the source files and the attributes passed through the processor interface.
+
+Parsable grammar::
+The preprocessor is described by a line grammar and a small state.
+The document grammar is an ordinary grammar over the output of the preprocessor, and it no longer needs a parser that rewrites its input ahead of the cursor.
+
+Simple to implement::
+The preprocessor doesn't need the grammar of attribute entries, the grammar of the document header, the tracking of delimited blocks, or any notion of block boundaries.
+In the proof of concept, those parts account for about 300 of the 1,558 lines, plus their share of the orchestration.
+
+Tooling::
+A tool can compute the effective text of a document with a single pass, without a parser, and report exact source locations.
+
+Writer-friendliness::
+A writer can rely on one rule, which is that a directive sees what's defined above it with `def`, everywhere in the document.
+This decision also prepares a clearer split for the future, with the preprocessor reserved for advanced use and structural constructs for writers (see <<future-work>>).
+
+[#backwards-compatibility]
+== Backwards compatibility
+
+=== Compared to the language documentation
+
+The user documentation describes a preprocessor directive as "`processed when the lines of a document are read, but before the document structure is parsed`", and states that "`it's not aware of the surrounding document structure`".
+This decision follows that description more strictly than any current implementation.
+
+This decision deviates from the documentation on these points:
+
+Attribute entries::
+The documentation lets directives reference attributes defined by attribute entries in the document.
+With this decision, they only see the attributes defined with `def` or passed through the processor interface.
+
+Header attributes::
+The attributes set by the document header (`doctitle`, `author`, `revnumber`, the `doctype-*` attributes derived from `:doctype:`, etc.) are not visible to directives.
+They can be passed through the processor interface or defined with `def`.
++
+For the doctype, the result isn't only a missing attribute.
+The `doctype-*` attribute in the preprocessor state comes from the doctype passed through the processor interface, which is `article` by default.
+In a document that sets `:doctype: book` in its header, `ifdef::doctype-book[]` is false and `ifdef::doctype-article[]` is true, unless `doctype=book` is also passed through the processor interface.
+
+Directive after a table cell separator::
+The documentation allows a directive on the same line as the separator of an AsciiDoc table cell, while recommending to put it on the next line.
+With this decision, the directive must start a line.
+
+=== Compared to Asciidoctor
+
+Besides the points above, this decision deviates from Asciidoctor on these points:
+
+Comment blocks::
+Asciidoctor doesn't process directives inside a comment block, because its parser recognizes the comment block before the directives in it are read.
+With this decision, they're processed, as AsciiDoc.py already does.
+How comments are recognized, and whether they appear in the ASG, is left to a separate SDR.
+
+Evaluation order::
+Asciidoctor can evaluate a directive before an attribute entry written above it, when both are in a compound block.
+That case no longer exists, since directives don't depend on attribute entries.
+
+Level offset::
+Asciidoctor injects `:leveloffset:` attribute entries and empty lines around the included lines, even inside a listing block, where they're displayed.
+With this decision, the level offset is carried by the provenance, and nothing is injected.
+The section levels are the same, but an include with a level offset no longer splits the paragraph or the list it's in.
+
+=== Measured on real-world documents
+
+The https://github.com/ggrossetie/asciidoc-census[asciidoc-census] corpus contains 152 repositories and 63,996 AsciiDoc files.
+Each figure below counts directive lines, matched with regular expressions.
+An attribute counts as defined in the documents if an attribute entry defines it anywhere in the same repository.
+
+[cols="3,2"]
+|===
+|Measure |Result
+
+|Directives that consult an attribute (`ifdef`, `ifndef`, `ifeval`, and `include` with an attribute reference)
+|41,654
+
+|Of which consult an attribute defined by an attribute entry in the documents
+|14,468 (35%), in 3,202 files and 55 of 92 repositories
+
+|Of which consult an attribute only defined in the body (never in a document header nor in a file that only contains attribute entries)
+|8,943, in 2,194 files and 39 repositories
+
+|Conditionals on an attribute derived from the header (e.g., `ifdef::doctype-manpage[]`)
+|164
+
+|Directive lines inside a comment block
+|102, in 30 files and 9 repositories, with no unbalanced conditional
+
+|Directive on the same line as a table cell separator
+|47 files, in 1 repository
+
+|Include directives with a `leveloffset` attribute (same section levels)
+|36,278
+
+|Lines that start with `def::` or `undef::` today
+|0
+|===
+
+The other 27,186 directives that consult an attribute (65%) consult an attribute passed through the processor interface, an intrinsic attribute, or an attribute that's never defined, so they behave as before.
+
+The attribute entries consulted by directives are the main incompatibility.
+They're common, and the attributes redefined in the body (e.g., `sourcedir`, `includesdir`, or the `context` attribute of modular documentation) are the most frequent.
+The migration is mechanical, since an attribute entry consulted by a directive becomes a `def` directive (or both, when the content also references the attribute).
+
+[#migration]
+=== Migration
+
+This SDR doesn't decide how existing documents are migrated.
+That's a separate decision, which could include a transition period in which the preprocessor also recognizes attribute entries (see <<track-attribute-entries>>), diagnostics that report each directive that depends on an attribute entry, and early support for `def` and `undef` in Asciidoctor.
+It also covers the deprecated names on `endif`, which this SDR tolerates and ignores.
+
+== Rejected alternatives
+
+=== Specify the current behavior
+
+The evaluation of a directive depends on how far ahead the parser reads, so the specification would have to describe the order in which the parser consumes lines in every context.
+It also requires a parser that can modify its input ahead of the cursor and backtrack.
+
+[#track-attribute-entries]
+=== Track attribute entries in an independent preprocessor
+
+An independent preprocessor can track attribute entries in stream order, provided it recognizes block boundaries coarsely.
+The proof of concept shows it works, and it matches AsciiDoc.py.
+It keeps the preprocessor coupled to the document syntax, though, so it's not the target model.
+Whether it's used during a transition period is part of the migration decision.
+
+=== Use the ! idiom instead of undef
+
+`def::!name[]` would read as "`define not-name`", while the action is removing a definition.
+The `!` idiom also comes from the syntax of attribute entries, which this decision deliberately separates from the preprocessor.
+`undef` mirrors `ifndef`.
+
+=== Define a def and a set directive
+
+Having `def` leave an attribute entry behind and `set` only set the preprocessor state would add a distinction that isn't visible in the syntax.
+
+=== Let the preprocessor read the attribute entries of the header
+
+It would cover the attributes defined in the header, but it would require the grammar of the header in the preprocessor, and the boundary would be hard to hold.
+It would also leave 8,943 directives that consult attributes defined in the body.
+
+=== Make def visible to the content
+
+A `def` can appear anywhere, not only at a block boundary, so the document model couldn't associate it with a block.
+Writers who need the value in the content declare both `def::name[value]` and `:name: value`.
+
+=== Keep comment blocks inert
+
+Making comment blocks inert requires the preprocessor to track the comment block delimiter, which is AsciiDoc syntax.
+The census found few directives in comment blocks.
+A dedicated directive can be added later if skipping lines in the preprocessor turns out to be needed.
+
+[#future-work]
+== Future work
+
+The following ideas are compatible with this decision, and can be the subject of later SDRs:
+
+* A shorthand that defines an attribute for the preprocessor and leaves an attribute entry behind (e.g., `def::[:name: value]`), to ease the migration.
+* A directive that skips lines in the preprocessor, if comment blocks are not enough.
+* Structural constructs for writers, which reduce the need for the preprocessor: a `subdoc` block macro to compose documents (https://github.com/asciidoctor/asciidoctor/issues/3603[asciidoctor#3603]), a block macro that fills a verbatim block from a file, conditions on blocks, and inline conditions.
