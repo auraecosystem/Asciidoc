@@ -121,9 +121,11 @@ Asciidoctor splits such a line on the first separator it finds, so `b+c` is look
 * The `ifeval` expression follows SDR-9.
 * `endif` closes the innermost open conditional.
 It may repeat the names of the conditional it closes (e.g., `endif::cloud[]`).
-That form is still widely used, so the grammar below accepts it, even though the specification outline lists the target on `endif` as removed syntax (see the Removed syntax appendix).
-In this SDR, the names on `endif` don't change which conditional is closed.
-Whether they're only a hint or must match the opening directive, what's reported when they don't match, and whether the form is deprecated is a separate decision, which this SDR will follow.
+That form is deprecated, and the specification outline lists the target on `endif` as removed syntax (see the Removed syntax appendix).
+It's still widely used, so the grammar below accepts it to ease the migration of existing documents.
+The names on `endif` are ignored, like a comment.
+They don't change which conditional is closed, and nothing is reported when they don't match the opening directive.
+How the named form is handled during the migration, such as treating it as a hint to the author, is part of the migration decision (see <<migration>>).
 
 The include directive keeps its current attributes (`lines`, `tag`/`tags`, `indent`, `opts=optional`, etc.) and its current behavior for safe modes, URIs, and `max-include-depth`.
 The lines of an included AsciiDoc file are preprocessed.
@@ -456,6 +458,7 @@ The migration is mechanical, since an attribute entry consulted by a directive b
 
 This SDR doesn't decide how existing documents are migrated.
 That's a separate decision, which could include a transition period in which the preprocessor also recognizes attribute entries (see <<track-attribute-entries>>), diagnostics that report each directive that depends on an attribute entry, and early support for `def` and `undef` in Asciidoctor.
+It also covers the deprecated names on `endif`, which this SDR tolerates and ignores.
 
 == Rejected alternatives
 
