@@ -133,7 +133,7 @@ The carriage return has no meaning by itself.
 It's only recognized directly before a line feed, where the two characters form a single line ending.
 
 No other character is ever treated as spacing by the syntax.
-Every other character, including the no-break space, all other Unicode spaces, and a carriage return that isn't followed by a line feed, is a regular character.
+Every other character, including the no-break space, all other Unicode spaces, and a carriage return that isn't followed by a line feed, is a non-gap character.
 
 Each rule of the specification names the set it relies on.
 "`A space`" always means U+0020 and nothing else.
@@ -148,20 +148,20 @@ horizontal gap character:: A space or a tab.
 line ending:: A line feed (U+000A), optionally preceded by a carriage return (U+000D).
 A line ending counts as a single gap character, even when it's written with two characters.
 gap character:: A horizontal gap character or a line ending.
-regular character:: Any character that isn't a gap character.
-A carriage return that isn't followed by a line feed is a regular character.
+non-gap character:: Any character that isn't a gap character.
+A carriage return that isn't followed by a line feed is a non-gap character.
 
 The terms "`whitespace`", "`blank`", "`space-like character`", and "`spacing character`" aren't used in the specification.
 
-=== Regular characters
+=== Non-gap characters
 
-The following characters are regular characters, like a letter or a punctuation mark.
+The following characters are non-gap characters, like a letter or a punctuation mark.
 
 * The Unicode spaces, such as the no-break space (U+00A0), the narrow no-break space (U+202F), the thin space (U+2009), and the ideographic space (U+3000).
 * The invisible characters, such as the zero-width space (U+200B) and the byte order mark (U+FEFF) when it isn't the first character of the document.
 * The other control characters, such as the form feed (U+000C), the vertical tab (U+000B), and a carriage return (U+000D) that isn't followed by a line feed.
 
-Therefore, a regular character such as the no-break space:
+Therefore, a non-gap character such as the no-break space:
 
 * can be the first or the last character of a constrained span
 * can be used in a subscript, a superscript, or a macro target
@@ -223,7 +223,7 @@ Whether a processor has to preserve them in specific contexts, such as an includ
 
 The line feed is the universal line ending.
 A carriage return is only accepted before it for compatibility with documents that use Windows line endings.
-A carriage return found anywhere else is a regular character.
+A carriage return found anywhere else is a non-gap character.
 It doesn't end the line, it isn't trimmed, and it makes the line that contains it a line that isn't empty.
 
 === Grammar
@@ -237,13 +237,13 @@ tab = '\t'
 horizontal_gap = [ \t]
 line_ending = '\r'? '\n'
 gap = horizontal_gap / line_ending
-regular = !gap .
+non_gap = !gap .
 eol = line_ending / !.
 empty_line = horizontal_gap* eol
 ----
 
 The `gap` rule can't be a character class, since a carriage return is only a gap character when a line feed follows it.
-A processor that removes the carriage return of each line ending before it parses the document can use `gap = [ \t\n]` and `regular = [^ \t\n]` instead.
+A processor that removes the carriage return of each line ending before it parses the document can use `gap = [ \t\n]` and `non_gap = [^ \t\n]` instead.
 
 A rule then states which set it relies on.
 The following excerpts are simplified to show the boundaries only.
@@ -257,7 +257,7 @@ list_marker = horizontal_gap* ('*'+ / '-') horizontal_gap+
 constrained_strong = '*' !gap strong_content '*' !alpha_d
 
 // a subscript doesn't contain a gap character
-subscript = '~' $(!'~' regular)+ '~'
+subscript = '~' $(!'~' non_gap)+ '~'
 
 // the hard line break names the space
 hard_line_break = space '+' &eol
@@ -426,7 +426,7 @@ The decision keeps the behavior of Asciidoctor (Ruby), with four deviations.
 
 Form feed and vertical tab::
 In Ruby, `\s`, `strip`, and `rstrip` treat the form feed and the vertical tab as spaces.
-They become regular characters.
+They become non-gap characters.
 Asciidoctor removes them at the end of a line and at the boundaries of a table cell, and this SDR keeps them.
 A line that only contains a form feed is no longer an empty line, which affects 2 repositories of the corpus.
 Since the form feed is invisible, the author can't see why two blocks are joined, which is why a processor may warn about it.
@@ -436,8 +436,8 @@ Asciidoctor removes every carriage return at the end of a line, since it uses `r
 A line that only contains a carriage return before its line ending is an empty line in Asciidoctor.
 Within a line, Asciidoctor treats a carriage return as spacing wherever it uses `\s`, such as at the boundaries of a constrained span or in a subscript.
 With this SDR, only the carriage return that directly precedes the line feed is part of the line ending.
-Any other carriage return is a regular character.
-It stays in the line, it makes the line a line that isn't empty, and it can be used in a span or a subscript like any other regular character.
+Any other carriage return is a non-gap character.
+It stays in the line, it makes the line a line that isn't empty, and it can be used in a span or a subscript like any other non-gap character.
 
 Role names separated by a tab::
 Asciidoctor writes the value of the `role` attribute to the output as is, and its API doesn't agree with itself.
