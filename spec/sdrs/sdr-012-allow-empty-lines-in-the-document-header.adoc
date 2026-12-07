@@ -5,7 +5,7 @@ Related issues::
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/work_items/75
 * https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/Document.20header.20containing.20empty.20lines.20-.20allowed.20or.20not[Zulip: Document header containing empty lines - allowed or not]
 
-Endorsed by:: Yet to be determined.
+Endorsed by:: Guillaume Grossetie and Dan Allen
 
 == Context
 
@@ -15,9 +15,9 @@ On the other hand the Asciidoctor language documentation states that the documen
 
 Asciidoctor doesn't apply those rules consistently around the document title (doctitle):
 
-* **Above the doctitle**: it ignores empty lines between attribute entries and comments, so they all belong to the header.
-* **Without a doctitle**: the leading attribute entries stay in the header however many empty lines separate them.
-* **Below the doctitle**: the first empty line ends the header, as documented.
+* *Above the doctitle*: it ignores empty lines between attribute entries and comments, so they all belong to the header.
+* *Without a doctitle*: the leading attribute entries stay in the header however many empty lines separate them.
+* *Below the doctitle*: the first empty line ends the header, as documented.
 
 Document writers often group header attribute entries through the use of empty lines.
 When this is done __after__ the doctitle, that ends the header partway through the entries.
@@ -133,8 +133,8 @@ Doctitle metadata lines are the only lines whose role depends on what comes afte
 
 This is the example from <<Context>>.
 
-* **Before**: only `description` is a header entry, so `doctype`, `toc`, `icons`, and `source-highlighter` have no effect.
-* **After**: every entry is a header entry.
+* *Before*: only `description` is a header entry, so `doctype`, `toc`, `icons`, and `source-highlighter` have no effect.
+* *After*: every entry is a header entry.
 
 ==== Shared attributes included below the doctitle
 
@@ -149,8 +149,8 @@ This is the example from <<Context>>.
 
 When [.path]_attributes.adoc_ contains only attribute entries and comments:
 
-* **Before**: its entries are body attribute entries.
-* **After**: they're header entries.
+* *Before*: its entries are body attribute entries.
+* *After*: they're header entries.
 
 ==== An attribute entry between the doctitle and an author-like line
 
@@ -161,8 +161,8 @@ When [.path]_attributes.adoc_ contains only attribute entries and comments:
 Doc Writer
 ----
 
-* **Before**: `Doc Writer` is the author line.
-* **After**: nothing can divide the doctitle from the author line, so `Doc Writer` ends the header and is a paragraph.
+* *Before*: `Doc Writer` is the author line.
+* *After*: nothing can divide the doctitle from the author line, so `Doc Writer` ends the header and is a paragraph.
 
 ==== Doctitle metadata separated from the doctitle
 
@@ -176,8 +176,8 @@ Doc Writer
 Body paragraph.
 ----
 
-* **Before**: the document has the id `user-guide` and the role `big`.
-* **After**: same as before.
+* *Before*: the document has the id `user-guide` and the role `big`.
+* *After*: same as before.
 The block attribute list is a doctitle metadata line, and the attribute entry and empty line between it and the doctitle don't change that.
 
 ==== Block metadata without a doctitle
@@ -190,8 +190,8 @@ The block attribute list is a doctitle metadata line, and the attribute entry an
 Body paragraph.
 ----
 
-* **Before**: the paragraph has the id `intro` and the role `big`, and the document has neither.
-* **After**: same as before.
+* *Before*: the paragraph has the id `intro` and the role `big`, and the document has neither.
+* *After*: same as before.
 No doctitle follows the block attribute list, so it ends the header and attaches to the paragraph.
 
 === TCK test cases
