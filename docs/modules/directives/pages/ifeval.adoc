@@ -105,18 +105,28 @@ Inside quotes, the characters that would otherwise be read as an operator (such 
 A quoted value cannot contain the quote character that encloses it.
 To include a double quote in the value, enclose the value in single quotes, and vice versa.
 
-Quote a value when you want to make sure it's compared as a string, even if it looks like a number.
+If a value contains both kinds of quotes, define it in an attribute and reference that attribute.
+The value of the attribute is inserted after the expression is split, so its quotes are part of the value.
+
+.ifeval that compares a value that contains both kinds of quotes
+----
+:title: Rock 'n' "Roll"
+
+\ifeval::["{title}" == "{expected-title}"]
+----
+
+Quote a value when you want to make sure it's compared as a string, even if it has a number form.
 
 === Values without quotes
 
 You don't have to enclose a value in quotes.
 Once its attribute references are resolved and the surrounding spaces are removed, a value without quotes is:
 
-* a *number* if it consists of an optional minus sign (`-`), one or more digits, and optionally a period followed by one or more digits (for example, `3`, `-1`, `0.5`, or `02`);
+* a *number* if it has a number form, that is, an optional minus sign (`-`), one or more digits, and optionally a period followed by one or more digits (for example, `3`, `-1`, `0.5`, or `02`);
 * a *string* otherwise.
 
 For example, `3`, `3.0`, and `03` are the same number.
-Values such as `2.0.1`, `1e3`, `.5`, `true`, `low`, and the empty value are strings.
+Values such as `2.0.1`, `1e3`, `.5`, `true`, `low`, and the empty value don't have a number form, so they're strings.
 The empty value is not `0`.
 
 A value without quotes cannot contain an operator character, nor the characters `&`, `|`, `(`, and `)`, which are reserved for future use.
@@ -135,6 +145,10 @@ A reference to an attribute that isn't set is left as is, whether the value is q
 For example, if the `release-version` attribute isn't set, `{release-version}` and `"{release-version}"` are both the text `{release-version}`.
 The xref:attributes:unresolved-references.adoc[attribute-missing attribute] has no effect on preprocessor directives.
 No warning is reported.
+
+Unlike a reference in the content, a reference in an `ifeval` expression doesn't assume that the attribute is set.
+The expression is a check, and a check on an attribute that isn't set is safe.
+It simply doesn't match.
 
 An attribute that is set to an empty value is an empty string, so `"{release-version}" == ""` is true only if the attribute is set to an empty value.
 
@@ -160,17 +174,21 @@ Checks whether the left-hand value is greater than or equal to the right-hand va
 
 == How values are compared
 
-If both values are numbers, they're compared by numeric value.
+If both values are written without quotes and have a number form, they're compared by numeric value.
 For example, `{sectnumlevels} == 3.0` is true when `sectnumlevels` is `3`.
 
-With the `==` and `!=` operators, values of any other kind are compared as strings, using their text once attribute references are resolved.
+In any other case, the `==` and `!=` operators compare the two values as strings, using their text once attribute references are resolved.
 That includes a number compared to a string, so `"3" == 3` is true.
 String comparisons are case sensitive.
 
-The `<`, `+<=+`, `>`, and `+>=+` operators require both values to be of the same kind.
+A quoted value is always compared as a string, even if it has a number form.
+For example, `"{sectnumlevels}" == 3.0` is false when `sectnumlevels` is `3`, because the texts `3` and `3.0` are different.
+
+The `<`, `+<=+`, `>`, and `+>=+` operators order either two numbers or two strings.
 Two numbers are compared by numeric value, and two strings are ordered character by character, according to their Unicode code points.
 Ordering a string against a number doesn't make sense, so the comparison is false and the lines are skipped.
-For example, `{level} < 1` and `{level} >= 1` are both false when `level` is `high`.
+No warning is reported, because the expression is well formed.
+For example, `{level} < 1` and `{level} >= 1` are both false when `level` is `high`, and `"{sectnumlevels}" < 5` is false when `sectnumlevels` is `3`.
 
 A comparison always has a result.
 It never fails, whatever the values are.
@@ -201,15 +219,19 @@ The following table shows how some expressions are evaluated, assuming `level=hi
 
 |{sectnumlevels} == 3
 |true
-|Both values are numbers.
+|Both values are written without quotes and have a number form.
 
 |"{sectnumlevels}" == 3
 |true
 |A string and a number are compared as strings.
 
+|"{sectnumlevels}" == 3.0
+|false
+|A quoted value is always a string, so `3` and `3.0` are compared as strings.
+
 |{v} == 2
 |false
-|`2.0.1` isn't a number, so `2.0.1` and `2` are compared as strings.
+|`2.0.1` doesn't have a number form, so `2.0.1` and `2` are compared as strings.
 
 |"10" > "9"
 |false
