@@ -1,0 +1,370 @@
+= SDR-12: Allow Empty Lines in the Document Header
+
+[horizontal]
+Related issues::
+* https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/work_items/75
+* https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/Document.20header.20containing.20empty.20lines.20-.20allowed.20or.20not[Zulip: Document header containing empty lines - allowed or not]
+* https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/.5BReview.5D.20SDR-12.3A.20Allow.20Empty.20Lines.20in.20the.20Document.20Header/with/647549437[Zulip review of SDR-12]
+
+Endorsed by:: Guillaume Grossetie and Dan Allen
+
+== Context
+
+In the current specification outline, there is both a statement saying we don't allow interrupting lines in the document header and a related open question (FI): "Can the document header contain empty lines? If so, what defines the end of the document header?"
+
+On the other hand the Asciidoctor language documentation states that the document header may not contain empty lines and the first empty line in the document marks the end of the header.
+
+Asciidoctor doesn't apply those rules consistently around the document title (doctitle):
+
+* *Above the doctitle*: it ignores empty lines between attribute entries and comments, so they all belong to the header.
+* *Without a doctitle*: the leading attribute entries stay in the header however many empty lines separate them.
+* *Below the doctitle*: the first empty line ends the header, as documented.
+
+Document writers often group header attribute entries through the use of empty lines.
+When this is done __after__ the doctitle, that ends the header partway through the entries.
+Let's look at an example:
+
+[,asciidoc]
+----
+= User Guide
+:description: How to install the product.
+
+:doctype: book
+:toc: left
+:sectnums:
+
+:icons: font
+:source-highlighter: rouge
+----
+
+Only `description` is a header attribute, and the other entries become body attribute entries.
+Attributes that only take effect in the header (header-only attributes), such as `doctype`, `toc`, `icons`, and `source-highlighter`, are ignored, while `sectnums` still works.
+With Asciidoctor 2.0.26, the document stays an `article` with no table of contents, and nothing warns the writer.
+
+IMPORTANT: This is one of the most common mistakes in AsciiDoc, and it's hard to diagnose because the failure is silent and partial.
+
+The specification needs to answer two questions:
+
+. Can the document header contain empty lines?
+. If so, what ends the document header?
+
+== Accepted decision
+
+The document header may contain empty lines, above and below the doctitle.
+
+* The header is made of header lines: attribute entries, comments, and optionally, the doctitle and its block metadata, and the author and revision lines.
+* Empty lines between header lines are ignored.
+* The first line that is neither empty nor a header line starts the document body, and the header ends with the last header line before it.
+
+The doctitle and the implicit metadata lines (the author line and the revision line) are a contiguous group.
+Nothing can divide them, not even attribute entries or comments.
+We may decide to be more lenient in the future, but we start strict.
+
+A block anchor or block attribute list above the doctitle belongs to the header only when the doctitle follows it.
+Otherwise, it belongs to the first block of the body.
+
+== Decision summary
+
+=== Header lines
+
+These lines are header lines:
+
+* an attribute entry, including its continuation lines;
+* a comment line;
+* a comment block (its content is opaque, so its own empty lines don't matter);
+* a doctitle metadata line: a block anchor or block attribute list above the doctitle;
+* the doctitle, at most once;
+* the author line, directly below the doctitle, provided its first character is not `[`;
+* the revision line, directly below the author line.
+
+A doctitle metadata line sets the id, roles, and options of the document.
+Empty lines, attribute entries, and comments may sit between it and the doctitle.
+A block title (for example, `.Caption`) is never a doctitle metadata line.
+
+=== When the header ends
+
+Any line that isn't a header line or an empty line ends the document header.
+That includes a block anchor or block attribute list that isn't followed by the doctitle: it belongs to the first block of the body.
+
+A writer who wants a body attribute entry before the first block can end the header with an empty block attribute line (`[]`), a common block separator in AsciiDoc:
+
+[,asciidoc]
+----
+= Document Title
+:toc:
+
+[]
+:name: value
+
+Body paragraph.
+----
+
+`toc` is a header attribute, and `name` is a body attribute.
+The empty block attribute line attaches to the paragraph and has no effect on it.
+
+=== Grammar
+
+The header is recognized on the line stream produced by the preprocessor (SDR-10), so directives such as `include` and `ifdef` have already been replaced by their outcome.
+Here's an excerpt, using the Peggy dialect of PEG selected in SDR-4:
+
+[,peg]
+----
+header            = (header_line / doctitle_metadata)* empty_line* doctitle_lines header_line*
+                  / header_line+
+doctitle_metadata = empty_line* (block_anchor / block_attribute_line) eol
+doctitle_lines    = document_title eol (!'[' author_line eol (revision_line eol)?)?
+header_line       = empty_line* (attribute_entry / comment_line / comment_block) eol
+empty_line        = [ \t]* '\n'
+eol               = '\n' / !.
+----
+
+NOTE: SDR-10 classifies a single line at a time, whereas this grammar spans several lines, so `eol` consumes a line feed, or matches the end of the input on the last line.
+So, please don't take `eol` here to mean the same as `EOL` in SDR-10.
+
+The `empty_line*` prefix of `header_line` and `doctitle_metadata` consumes a run of empty lines only when a header line follows it.
+Otherwise, the parser backtracks to the start of the run, and the body starts after it.
+
+If no doctitle follows, the first alternative of `header` fails as a whole, and the second one matches a header made of attribute entries and comments only.
+The first block anchor or block attribute line, if any, then starts the body.
+Doctitle metadata lines are the only lines whose role depends on what comes after them, which is the same look-ahead block metadata needs anywhere in the body.
+
+=== Examples
+
+==== Grouped attribute entries below the doctitle
+
+This is the example from <<Context>>.
+
+* *Before*: only `description` is a header entry, so `doctype`, `toc`, `icons`, and `source-highlighter` have no effect.
+* *After*: every entry is a header entry.
+
+==== Shared attributes included below the doctitle
+
+[,asciidoc]
+----
+= User Guide
+
+\include::attributes.adoc[]
+
+== Install
+----
+
+When [.path]_attributes.adoc_ contains only attribute entries and comments:
+
+* *Before*: its entries are body attribute entries.
+* *After*: they're header entries.
+
+==== An attribute entry between the doctitle and an author-like line
+
+[,asciidoc]
+----
+= User Guide
+:toc:
+Doc Writer
+----
+
+* *Before*: `Doc Writer` is the author line.
+* *After*: nothing can divide the doctitle from the author line, so `Doc Writer` ends the header and is a paragraph.
+
+If the writer intended a byline, placing an attribute entry or comment between the doctitle and the author line is an authoring mistake.
+Move the entry or comment above the doctitle to keep the byline.
+
+==== Doctitle metadata separated from the doctitle
+
+[,asciidoc]
+----
+[#user-guide.big]
+:toc: left
+
+= User Guide
+
+Body paragraph.
+----
+
+* *Before*: the document has the id `user-guide` and the role `big`.
+* *After*: same as before.
+The block attribute list is a doctitle metadata line, and the attribute entry and empty line between it and the doctitle don't change that.
+
+==== Block metadata without a doctitle
+
+[,asciidoc]
+----
+:toc: left
+[#intro.big]
+
+Body paragraph.
+----
+
+* *Before*: the paragraph has the id `intro` and the role `big`, and the document has neither.
+* *After*: same as before.
+No doctitle follows the block attribute list, so it ends the header and attaches to the paragraph.
+
+=== TCK test cases
+
+Once this SDR is accepted, the TCK should cover these cases:
+
+* empty lines above the doctitle
+* attribute entries above, below, and on both sides of the doctitle
+* a header without a doctitle
+* attribute entries grouped by one or more consecutive empty lines above the doctitle, below it, and without a doctitle
+* an empty line directly below the doctitle, followed by attribute entries
+* comment lines and comment blocks between groups
+* an empty line followed by a paragraph, which ends the header
+* a paragraph or an author-like line directly below an attribute entry or comment that follows the doctitle
+* a line starting with `[` directly below the doctitle, both as block metadata (`[#intro]`) and as paragraph text (`[Draft] Guide`), with no implicit author in either case
+* doctitle metadata separated from the doctitle by empty lines and attribute entries
+* block metadata above the first block in a document without a doctitle
+* an empty block attribute line that ends the header before a body attribute entry
+
+== Alignment with the specification goals
+
+Writer-friendly::
+* Writers can group related attribute entries with empty lines, which they already do.
+* New and less technical writers, who don't know why an empty line would matter, no longer have to think about what is correct.
+
+Consistent::
+* One rule covers headers with and without a doctitle, above and below it, instead of a rule that depends on where the lines sit.
+* Asciidoctor already applies it above the doctitle and in documents without one.
+
+Compatibility::
+* Four kinds of documents change, mostly toward what the writer meant (see <<backwards-compatibility>>).
+
+[#backwards-compatibility]
+== Backwards compatibility
+
+=== Compared to the language documentation
+
+This decision deviates from these statements in the documentation:
+
+* "The document header may not contain empty lines."
+* "The first empty line in the document marks the end of the header."
+* "Any attributes defined below the first empty line are not part of the document header and will not be scoped to the entire document."
+
+It keeps the rule that the author line immediately follows the doctitle.
+Separating groups with comment lines, as the documentation recommends, still works.
+
+=== Compared to Asciidoctor
+
+Above the doctitle::
+No change.
+
+Without a doctitle::
+Only attribute entries between the first block's metadata and the block change.
+Asciidoctor keeps them in the header, but under this decision the block metadata ends the header, so they're body attribute entries.
++
+[,asciidoc]
+----
+[#intro.big]
+:toc: left
+
+== Install
+----
++
+With Asciidoctor, the document has a table of contents.
+Under this SDR, it doesn't.
+
+After the doctitle::
+Attribute entries and comments that follow an empty line, before any other content, move from the body to the header.
++
+* Header-only attributes, such as `doctype`, `toc`, and `source-highlighter`, now take effect, which is what the writer intended in the grouped case.
+* Attributes that take effect anywhere, such as `sectnums`, behave as before, except where the header attributes are read, such as APIs that read the header.
+* A body attribute entry before the first block needs an empty block attribute line (`[]`) to end the header, which already works the same with Asciidoctor.
+
+An attribute entry or comment between the doctitle and an author-like line::
+Asciidoctor reads that line as the author line.
+Under this decision, it starts the body.
+
+A line starting with `[` directly below the doctitle::
+Asciidoctor 2.0.26 reads `[#intro]` in this position as the author.
+Under this decision, it sets the ID of the first body block.
+A writer whose author name starts with `[` can set it explicitly with an `author` attribute entry.
+
+=== Measured on real-world documents
+
+I ran a new `header-empty-lines` study of the https://github.com/ggrossetie/asciidoc-census[asciidoc-census] (currently in a https://github.com/ggrossetie/asciidoc-census/pull/4[PR]), following the header parsing of Asciidoctor 2.0.26.
+It treats preprocessor conditionals as enabled, and 129 include directives (17 repositories) couldn't be resolved.
+The header-only attributes come from the Document Attributes Reference, plus Antora's `page-*` attributes, which slightly overcounts: for example, `experimental` also works in the body.
+
+[cols="3,1,1"]
+|===
+|Case |Files |Repositories
+
+|After the doctitle, an empty line followed by attribute entries before any other content
+|1,850
+|56
+
+|... of which set a header-only attribute
+|632
+|29
+
+|After the doctitle, an empty line followed by an include of a file that starts with attribute entries
+|347
+|12
+
+|After the doctitle, an empty line followed by comments only (no effect)
+|256
+|45
+
+|An attribute entry or comment between the doctitle and an author-like line
+|51
+|16
+
+|... of which the author-like line is body content
+|45
+|12
+
+|Without a doctitle, an attribute entry after the first block's metadata
+|16
+|5
+
+|... of which the document doesn't get its doctitle from an include
+|2
+|2
+|===
+
+Attribute entries after an empty line below the doctitle::
+This is the silent failure from <<Context>>.
+The header-only attributes are most often `toc`, `toclevels`, `description`, `icons`, `source-highlighter`, and Antora's `page-*` attributes.
+In another 214 of the 1,850 files, all OpenShift assemblies, a shared attributes file included after the empty line sets `:toc: macro`, so their `toc::[]` renders nothing today.
+All of these take effect under this SDR.
++
+The 347 files that include attribute entries are mostly Red Hat modular docs metadata (`_mod-docs-content-type`, `context`), which takes effect anywhere.
+
+An attribute entry or comment between the doctitle and an author-like line::
+In 45 of the 51 files, the line Asciidoctor reads as the author line isn't an author line at all: a paragraph, a section title, a block anchor, a block attribute line, or a `toc::[]` macro (which silently disappears).
+This SDR fixes them, along with 4 files where the line Asciidoctor reads as the revision line is body content.
++
+Only 6 files, in 5 repositories, have an actual author line there, which starts the body instead.
+A perfect example of this breaking change can be seen https://github.com/KhronosGroup/Vulkan-Docs/blob/d4e43a045c9aaaaee930bf6d0ca404a3ee389ba8/vkspec.adoc?plain=1#L35[here] in the Vulkan docs, where the author line references an attribute defined just above it.
+Moving that attribute entry above the doctitle fixes it, and already works with Asciidoctor.
+
+Attribute entries after block metadata without a doctitle::
+In 14 of the 16 files, an include right after the attribute entries provides the doctitle, so the block metadata is doctitle metadata, and nothing changes.
+The other 2 are partials, and only set attributes that take effect anywhere.
+
+Empty lines above the doctitle::
+17,123 files in 53 repositories have an empty line between header lines above the doctitle, and 2,672 files in 18 repositories separate the doctitle metadata from the doctitle.
+This SDR keeps them working.
+
+== Rejected alternatives
+
+=== Apply the documented rule everywhere
+
+The first empty line would end the header above and below the doctitle.
+That breaks documents that rely on Asciidoctor ignoring empty lines above the doctitle, as AsciiDoc Python did before it, and it keeps the silent failure below the doctitle.
+
+=== Specify Asciidoctor's current behavior
+
+Empty lines would be ignored above the doctitle and without a doctitle, and the first empty line after the doctitle would end the header.
+That's compatible, but the same lines would mean different things depending on where the doctitle is, and the most common header mistake would basically go unresolved.
+
+=== End the header at two consecutive empty lines
+
+A writer might leave two empty lines between groups of header attributes just as they might leave one.
+Treating the second empty line as a separator would silently move the next group into the body.
+A writer who intends that break can use `[]`.
+
+=== Mark the end of the header explicitly
+
+New syntax would mark where the header ends.
+Existing documents don't have it, so the implicit rule is still required, and an optional marker only helps the writers who know about it, not the ones who hit the silent failure.
+A writer who needs to end the header early can already use an empty block attribute line (see <<When the header ends>>).
