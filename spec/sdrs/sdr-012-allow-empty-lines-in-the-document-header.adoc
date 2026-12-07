@@ -4,6 +4,7 @@
 Related issues::
 * https://gitlab.eclipse.org/eclipse/asciidoc-lang/asciidoc-lang/-/work_items/75
 * https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/Document.20header.20containing.20empty.20lines.20-.20allowed.20or.20not[Zulip: Document header containing empty lines - allowed or not]
+* https://asciidoc.zulipchat.com/#narrow/channel/335219-asciidoc-lang/topic/.5BReview.5D.20SDR-12.3A.20Allow.20Empty.20Lines.20in.20the.20Document.20Header/with/647549437[Zulip review of SDR-12]
 
 Endorsed by:: Guillaume Grossetie and Dan Allen
 
@@ -73,7 +74,7 @@ These lines are header lines:
 * a comment block (its content is opaque, so its own empty lines don't matter);
 * a doctitle metadata line: a block anchor or block attribute list above the doctitle;
 * the doctitle, at most once;
-* the author line, directly below the doctitle;
+* the author line, directly below the doctitle, provided its first character is not `[`;
 * the revision line, directly below the author line.
 
 A doctitle metadata line sets the id, roles, and options of the document.
@@ -111,7 +112,7 @@ Here's an excerpt, using the Peggy dialect of PEG selected in SDR-4:
 header            = (header_line / doctitle_metadata)* empty_line* doctitle_lines header_line*
                   / header_line+
 doctitle_metadata = empty_line* (block_anchor / block_attribute_line) eol
-doctitle_lines    = document_title eol (author_line eol (revision_line eol)?)?
+doctitle_lines    = document_title eol (!'[' author_line eol (revision_line eol)?)?
 header_line       = empty_line* (attribute_entry / comment_line / comment_block) eol
 empty_line        = [ \t]* '\n'
 eol               = '\n' / !.
@@ -164,6 +165,9 @@ Doc Writer
 * *Before*: `Doc Writer` is the author line.
 * *After*: nothing can divide the doctitle from the author line, so `Doc Writer` ends the header and is a paragraph.
 
+If the writer intended a byline, placing an attribute entry or comment between the doctitle and the author line is an authoring mistake.
+Move the entry or comment above the doctitle to keep the byline.
+
 ==== Doctitle metadata separated from the doctitle
 
 [,asciidoc]
@@ -201,11 +205,12 @@ Once this SDR is accepted, the TCK should cover these cases:
 * empty lines above the doctitle
 * attribute entries above, below, and on both sides of the doctitle
 * a header without a doctitle
-* attribute entries grouped by empty lines above the doctitle, below it, and without a doctitle
+* attribute entries grouped by one or more consecutive empty lines above the doctitle, below it, and without a doctitle
 * an empty line directly below the doctitle, followed by attribute entries
 * comment lines and comment blocks between groups
 * an empty line followed by a paragraph, which ends the header
-* a paragraph or an author-like line directly below an attribute entry that follows the doctitle
+* a paragraph or an author-like line directly below an attribute entry or comment that follows the doctitle
+* a line starting with `[` directly below the doctitle, both as block metadata (`[#intro]`) and as paragraph text (`[Draft] Guide`), with no implicit author in either case
 * doctitle metadata separated from the doctitle by empty lines and attribute entries
 * block metadata above the first block in a document without a doctitle
 * an empty block attribute line that ends the header before a body attribute entry
@@ -221,7 +226,7 @@ Consistent::
 * Asciidoctor already applies it above the doctitle and in documents without one.
 
 Compatibility::
-* Three kinds of documents change, mostly toward what the writer meant (see <<backwards-compatibility>>).
+* Four kinds of documents change, mostly toward what the writer meant (see <<backwards-compatibility>>).
 
 [#backwards-compatibility]
 == Backwards compatibility
@@ -267,6 +272,11 @@ Attribute entries and comments that follow an empty line, before any other conte
 An attribute entry or comment between the doctitle and an author-like line::
 Asciidoctor reads that line as the author line.
 Under this decision, it starts the body.
+
+A line starting with `[` directly below the doctitle::
+Asciidoctor 2.0.26 reads `[#intro]` in this position as the author.
+Under this decision, it sets the ID of the first body block.
+A writer whose author name starts with `[` can set it explicitly with an `author` attribute entry.
 
 === Measured on real-world documents
 
@@ -346,6 +356,12 @@ That breaks documents that rely on Asciidoctor ignoring empty lines above the do
 
 Empty lines would be ignored above the doctitle and without a doctitle, and the first empty line after the doctitle would end the header.
 That's compatible, but the same lines would mean different things depending on where the doctitle is, and the most common header mistake would basically go unresolved.
+
+=== End the header at two consecutive empty lines
+
+A writer might leave two empty lines between groups of header attributes just as they might leave one.
+Treating the second empty line as a separator would silently move the next group into the body.
+A writer who intends that break can use `[]`.
 
 === Mark the end of the header explicitly
 
